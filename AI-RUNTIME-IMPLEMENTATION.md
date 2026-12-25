@@ -15,6 +15,7 @@
 ## Important current limitations
 
 - No model provider is installed or configured.
+- Approval-gated tools are deliberately not executable through an ordinary model-generated tool call yet; a future application approval flow must attach and verify a short-lived approval against the exact action before enabling that path.
 - No authentication/person identity service is connected, so there is no safe authenticated chat endpoint yet.
 - No business-domain tools are registered.
 - No database persistence or streaming transport is connected to this runtime.
