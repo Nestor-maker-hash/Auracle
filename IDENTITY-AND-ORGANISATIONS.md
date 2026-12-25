@@ -294,3 +294,62 @@ This decision establishes continuous, low-friction learning while preserving the
 - AURACLE must define detailed retention periods, deletion propagation, backup expiry, and lawful exceptions before launch; this decision establishes the separation principle, not those final schedules.
 
 This separation gives people meaningful control over both what they said and what AURACLE has learned as structured information. It prevents deleting one record type from accidentally destroying unrelated records, while ensuring that a surviving fact cannot be used to evade a valid deletion or privacy request.
+
+## 15. Private Personal Intelligence Dashboard
+
+**Decision: Every person has a private Personal Intelligence Dashboard that presents AURACLE's current structured understanding of them.** It is a control and transparency surface for the person, not a public profile and not a prerequisite for using AURACLE.
+
+### Purpose
+
+The dashboard helps a person understand what AURACLE has learned, what it does not know, what needs attention, and how their information is being used. It should feel like a living, explainable representation rather than a conventional form that the person must complete.
+
+### Information areas
+
+Depending on what is relevant and available, the dashboard may organise facts into areas such as:
+
+- Skills, knowledge, qualifications, and experience.
+- Work, professional interests, and goals.
+- Businesses, organisations, and representation relationships.
+- Products, services, and capabilities offered.
+- Inventory, sourcing, production, and fulfilment capabilities.
+- Current needs, requests, and opportunities being pursued.
+- Preferred locations, delivery areas, and working conditions.
+- Professional connections and relationships.
+- Facts awaiting clarification or confirmation.
+- Outdated, disputed, withdrawn, or superseded information.
+- Verification records and their exact scope.
+
+These are navigational groupings, not mandatory profile sections. Empty categories should not be treated as missing registration requirements.
+
+### Fact-level controls and explanations
+
+For each fact, the person should be able to see, as appropriate:
+
+- What AURACLE currently records.
+- Where the information came from and when it was last observed.
+- Whether it is inferred, person-declared, person-confirmed, or independently verified.
+- Whether it is current, stale, disputed, or awaiting clarification.
+- Which purposes may use it and whether it is visible to anyone else.
+- What evidence supports a verification claim, within the access permitted.
+- Available actions to confirm, correct, reject, withdraw, restrict, or request deletion.
+
+The dashboard should explain important uncertainty and verification scope in plain language. It must not imply that a high AI confidence score is proof.
+
+### Privacy and publication boundaries
+
+- The dashboard is private to the person by default.
+- Viewing or maintaining the dashboard does not publish any information.
+- Public profiles, storefronts, portfolios, and other generated pages are separate presentation products assembled only from fields the person explicitly approves.
+- A fact may be eligible for private matching without being public.
+- The person can review and change permitted uses and visibility, subject to clearly disclosed legitimate retention and operational constraints.
+- Sensitive facts remain excluded by default and must not appear merely because a dashboard category exists.
+
+### Product experience
+
+- The assistant can point out relevant dashboard updates in conversation without forcing the person to leave the conversation or approve every routine extraction.
+- Important inferred facts, conflicts, stale information, and consequential uncertainties should be surfaced for review at an appropriate time.
+- The dashboard should support search, grouping, history, and clear explanations as the person's information grows.
+- The person must be able to move from a fact to its relevant source context only when that source remains available and the person is authorised to access it.
+- The dashboard is a transparency and control interface over the structured person database; it is not a second source of truth.
+
+The Personal Intelligence Dashboard makes AURACLE's evolving understanding visible and governable by the person, while keeping private intelligence separate from public presentation.
