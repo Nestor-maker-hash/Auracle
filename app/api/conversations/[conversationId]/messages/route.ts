@@ -71,7 +71,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   const title = conversation.title === "New conversation"
-    ? content.replace(/\\s+/g, " ").slice(0, 42)
+    ? content.replace(/\s+/g, " ").slice(0, 42)
     : conversation.title;
 
   await supabase
