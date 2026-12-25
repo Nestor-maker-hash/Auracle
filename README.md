@@ -1,9 +1,9 @@
 # AURACLE — Fair Opportunity Infrastructure
-## Technical Product Specification — v0.5
+## Technical Product Specification — v0.6
 
 **Status:** Proposed architecture for validation  
 **Date:** 25 December 2026  
-**Version:** v0.5 — establishes the AI-first conversational application as AURACLE's primary interface  
+**Version:** v0.6 — adds governed product taxonomy, seller-declared supply intelligence, and consent-based AI-generated digital presence  
 **Working concepts:** Universal Matching, Transactional Reputation, Fair Opportunity  
 **Scope:** Product and supplier matching first; extensible to professional services, business opportunities, and consent-based personal connections.
 
@@ -1864,3 +1864,61 @@ This repository preserves the evolution of AURACLE — Fair Opportunity Infrastr
 | v0.2 | [AURACLE Technical Specification](docs/archive/AURACLE-technical-specification-v0.2.md) | Evolution into AURACLE. |
 | v0.3 | [AURACLE Technical Specification](docs/archive/AURACLE-technical-specification-v0.3.md) | Expanded reputation, AI-assisted messaging and customer connections. |
 | v0.4 | Current README | Current authoritative specification. |
+
+
+---
+
+# 17. Governed product catalogue and seller-declared supply intelligence
+
+## 17.1 AURACLE owns the product taxonomy
+
+AURACLE maintains and governs the canonical product taxonomy used for discovery and matching. Sellers do not create arbitrary platform-wide product categories. They describe what they sell, manufacture, stock, source, or can deliver; AURACLE maps those declarations to the existing taxonomy and structured product attributes.
+
+The taxonomy is platform-managed and versioned. It defines categories, product types, recognised synonyms, variants, attributes, units of measure, and where relevant restricted or unsupported product rules. It must support broad expansion across product domains without making the first pilot a permanent category restriction.
+
+AI may recommend a new category, product type, synonym, attribute, or unit when the current taxonomy cannot accurately represent a seller's declaration. It must first check for an existing equivalent. A genuinely new taxonomy entry requires authorised platform review and approval before it becomes a canonical, searchable category. Sellers may suggest corrections but cannot publish taxonomy changes directly.
+
+## 17.2 Seller declarations are conversational and structured
+
+A seller can describe their business and supply in ordinary language or use structured editing. AURACLE extracts a proposed structured record containing, where applicable:
+
+- Products sold, manufactured, stocked, sourced, or distributed.
+- Product variants, specifications, brands, grades, and attributes.
+- Stock quantity and unit of measure.
+- Additional sourcing or production capacity, kept separate from current stock.
+- Price, price basis, currency, minimum order quantity, and quote conditions.
+- Business and fulfilment locations.
+- Delivery areas, capacity, lead times, and limitations.
+- Availability status and the time the information was last confirmed.
+- Supporting evidence and verification state for individual claims.
+
+The seller reviews and confirms extracted information before it is saved as an active declaration. Corrections and updates preserve the history needed for audit and matching traceability.
+
+## 17.3 Separate catalogue, inventory, capability, and availability
+
+These are distinct records and must not be collapsed:
+
+- **Canonical catalogue:** what AURACLE recognises and how products are classified.
+- **Seller offer/declaration:** what a seller says they sell or can supply, including product-specific terms.
+- **Inventory:** quantities the seller currently declares to have physically available.
+- **Sourcing/production capability:** additional quantities the seller says they can obtain or produce, not current stock.
+- **Fulfilment capability:** locations, delivery coverage, capacity, lead times, and operating constraints.
+- **Availability confirmation:** a time-stamped statement of whether the offer and quantities remain available.
+
+Matching must not add current stock to sourcing capacity and present the total as stock on hand. Stale, missing, conflicting, or unconfirmed data must be labelled and handled according to deterministic freshness policy. A listing or declaration is not proof of stock, final price, or a delivery commitment.
+
+## 17.4 AI-generated digital presence
+
+AURACLE can use information a participant has supplied and confirmed to propose a suitable digital presence. Depending on the participant's needs, this may be a business storefront, product catalogue, professional profile, portfolio, service page, producer profile, or another appropriate presentation.
+
+The AI may suggest the structure, sections, copy, and layout, and may reuse only information and media the participant is permitted to use for that purpose. It must distinguish owner-provided claims, independently verified facts, and AI-generated descriptions. It must not invent credentials, clients, projects, testimonials, stock, outcomes, or verification.
+
+A generated presence is private and unpublished by default. Publication requires explicit, informed owner approval of the actual content and the visibility settings. The owner controls which sections and fields are public, can edit or unpublish the presence, and can request deletion subject to legitimate record-retention obligations. A participant may use AURACLE for private matching without publishing a public presence.
+
+Public pages may use an AURACLE-hosted subdomain, with custom-domain support considered separately. Domain availability, ownership, security, abuse handling, and takedown processes must be resolved before launch. No specific domain is assumed to be registered.
+
+## 17.5 Matching and public visibility are separate
+
+AURACLE may use seller-declared and appropriately permissioned information for private matching even when the participant has no public storefront or portfolio. Public publication is not a condition of being considered for a suitable request. The matching system must apply purpose limitation, access control, and consent rules independently of public-page visibility.
+
+A public page is a presentation layer, not the source of truth for stock, capability, verification, opportunity history, reputation, or transaction state. Those remain governed by authoritative platform records and policies.
