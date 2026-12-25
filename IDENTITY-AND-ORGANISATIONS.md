@@ -106,3 +106,32 @@ This is a logical model, not a final SQL schema. Exact table names, key strategy
 - Membership does not imply legal ownership unless separately recorded and verified.
 - Public profile publication is not required for matching.
 - Reputation is not copied or automatically transferred between people and organisations.
+
+
+## 10. Conversation-led person data foundation
+
+AURACLE builds its person database progressively through continuous interactions. The person does not need to complete a long profile before receiving useful assistance.
+
+- Every account belongs to one person. There are no business accounts, seller accounts, buyer accounts, or role-specific account types.
+- The person database is a continuously refined structured representation of people and their declared context, not a one-time registration form.
+- During ordinary conversations, AURACLE can identify potentially useful facts such as skills, work, experience, interests, needs, products offered, supply capabilities, preferred locations, and organisation relationships.
+- The AI may propose structured facts or ask the person to clarify them. The person can correct, confirm, or decline.
+- Information should be captured progressively when relevant to the conversation and useful to the person or an explicitly authorised platform purpose. Do not turn every conversational detail into a permanent profile attribute.
+- Each structured fact must retain provenance and status: for example, person-declared, inferred and awaiting confirmation, independently verified, outdated, disputed, or withdrawn.
+- Inferences must never be represented as confirmed facts. Verification status must never be invented by an AI model.
+- Time-sensitive facts such as availability, stock, capacity, location, employment, and current needs require freshness timestamps and may expire or need reconfirmation.
+- Sensitive or private conversational content must not automatically become a profile field, searchable attribute, reputation evidence, or public information.
+- A person can inspect, correct, confirm, or request removal of eligible stored profile facts. Applicable retention obligations must be respected.
+- The assistant conversation remains distinct from the structured person record. The database stores carefully selected facts and their provenance, not an indiscriminate copy of every conversation.
+- Public profile fields and AI-generated pages remain private drafts until the person explicitly approves publication.
+
+### Progressive profile lifecycle
+
+1. **Observed in conversation:** AI detects a possible fact; it is not yet treated as confirmed.
+2. **Clarified or confirmed:** The person confirms or corrects it, where confirmation is appropriate.
+3. **Structured:** The fact is stored against the person with its source, timestamp, confidence/status, and applicable visibility.
+4. **Used with context:** Matching and recommendations can use eligible facts according to their status, freshness, purpose, and access rules.
+5. **Reviewed or refreshed:** The person or new reliable evidence updates it; stale information is not silently treated as current.
+6. **Published only by consent:** A selected field can appear on a public profile only after explicit approval.
+
+This approach makes AURACLE's person database an evolving intelligence layer built through useful conversations, while keeping the person's control, privacy, and ability to correct the record central.
