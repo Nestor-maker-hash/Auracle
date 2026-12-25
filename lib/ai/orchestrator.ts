@@ -23,6 +23,7 @@ export type AssistantTurnResult =
 
 export async function runAssistantTurn(
   input: AIConversationInput,
+  trustedHistory: AIMessage[],
   serverContext: AIRequestContext,
   registry: AIToolRegistry,
   verifyApproval: Parameters<AIToolRegistry["execute"]>[3],
@@ -33,15 +34,22 @@ export async function runAssistantTurn(
   if (input.purpose !== serverContext.purpose) {
     return { status: "failed", reason: "PURPOSE_CONTEXT_MISMATCH" };
   }
-  if (input.messages.length === 0 || input.messages.length > MAX_MESSAGES_PER_TURN) {
+  if (
+    typeof input.userMessage !== "string" ||
+    input.userMessage.trim().length === 0 ||
+    input.userMessage.length > MAX_MESSAGE_LENGTH
+  ) {
+    return { status: "failed", reason: "INVALID_USER_MESSAGE" };
+  }
+  if (trustedHistory.length > MAX_MESSAGES_PER_TURN) {
     return { status: "failed", reason: "INVALID_MESSAGE_COUNT" };
   }
-  if (input.messages.some((message) =>
+  if (trustedHistory.some((message) =>
     !["user", "assistant", "tool"].includes(message.role) ||
     typeof message.content !== "string" ||
     message.content.length > MAX_MESSAGE_LENGTH
   )) {
-    return { status: "failed", reason: "INVALID_MESSAGE" };
+    return { status: "failed", reason: "INVALID_TRUSTED_HISTORY" };
   }
 
   let provider;
@@ -51,7 +59,12 @@ export async function runAssistantTurn(
     return { status: "unavailable", reason: "provider_not_configured" };
   }
 
-  const messages: AIMessage[] = [...input.messages];
+  // History must be loaded by the server from the owned conversation record.
+  // Never accept fabricated assistant/tool history from the browser.
+  const messages: AIMessage[] = [
+    ...trustedHistory,
+    { role: "user", content: input.userMessage },
+  ];
   const toolResults: ToolExecutionResult[] = [];
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
@@ -73,6 +86,7 @@ export async function runAssistantTurn(
       return { status: "complete", message: result.text, toolResults };
     }
 
+    messages.push({ role: "assistant", content: "", toolCalls: result.calls });
     for (const call of result.calls) {
       const toolContext: ToolExecutionContext = {
         ...serverContext,
