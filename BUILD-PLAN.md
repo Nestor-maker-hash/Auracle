@@ -117,16 +117,21 @@ Work:
 **Goal:** Make supply searchable and sufficiently structured to evaluate.
 
 Work:
-- Build supplier onboarding and business profile.
-- Add product listings with specifications, price/range, minimum order quantity, capacity, location/service area, availability, lead time, and delivery constraints.
-- Separate self-declared fields from verified fields.
+- Establish AURACLE-owned, versioned product taxonomy: categories, product types, synonyms, variants, attributes, and units of measure.
+- Build conversational supplier onboarding so sellers describe what they sell, manufacture, stock, source, and can deliver; sellers do not create platform-wide categories.
+- Map seller language to canonical catalogue entries; route genuinely new taxonomy proposals to authorised review.
+- Store seller offers separately from canonical catalogue entries.
+- Separate current inventory from sourcing/production capacity, fulfilment capability, delivery areas, lead times, and time-stamped availability.
+- Capture specifications, price/range, currency, minimum order quantity, location, lead time, delivery constraints, and declaration source.
+- Require seller review and confirmation of AI-extracted information before activation.
+- Separate self-declared fields from independently verified fields.
 - Add evidence records and verification status, source, timestamp, expiry/freshness, and reviewer outcome.
-- Add listing lifecycle: draft, active, paused, expired, rejected.
-- Add supplier controls for visibility, listing updates, and availability.
+- Add listing lifecycle and stale-availability handling.
+- Add seller controls for visibility, listing updates, and availability.
 
-**Deliverables:** usable supplier profiles; structured catalogue; evidence/verification records; basic operations review.
+**Deliverables:** governed product taxonomy; conversational seller declaration; structured seller offers and supply data; distinct inventory/capability/availability records; evidence and verification workflow.
 
-**Exit gate:** a supplier can maintain accurate capability and capacity data, and the system can distinguish verified claims from self-declared claims.
+**Exit gate:** sellers can describe supply naturally, confirm the structured result, and maintain accurate information; AURACLE can distinguish canonical taxonomy from seller claims, current stock from sourcing capacity, and verified facts from declarations.
 
 ### Phase 3 — Request intake, intent parsing, and candidate discovery
 
