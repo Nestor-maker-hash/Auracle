@@ -10,7 +10,7 @@
 - `lib/ai/policy.ts`: version identifiers, request limits, and initial runtime system instructions.
 - `lib/ai/provider.ts`: server-side provider registration boundary. It fails explicitly when no provider is configured; it does not generate canned replies.
 - `lib/ai/tool-registry.ts`: explicit tool allowlist, schema-parser boundary, system-only exclusion, approval verification hook, and safe error handling.
-- `lib/ai/orchestrator.ts`: validates conversation/purpose context, bounds message sizes and tool rounds, calls the provider adapter, and routes tool calls through the registry.
+- `lib/ai/orchestrator.ts`: validates conversation/purpose context, accepts only the latest user message from the caller, expects trusted history to be loaded server-side, bounds message sizes and tool rounds, calls the provider adapter, and routes tool calls through the registry.
 
 ## Important current limitations
 
@@ -18,7 +18,7 @@
 - Approval-gated tools are deliberately not executable through an ordinary model-generated tool call yet; a future application approval flow must attach and verify a short-lived approval against the exact action before enabling that path.
 - No authentication/person identity service is connected, so there is no safe authenticated chat endpoint yet.
 - No business-domain tools are registered.
-- No database persistence or streaming transport is connected to this runtime.
+- No database persistence or streaming transport is connected to this runtime. Until persistence exists, the orchestrator must only be called by a server layer that supplies trusted history; do not pass browser-authored assistant/tool history.
 - The existing browser conversation history remains local-only.
 - This foundation must not be described as a working AI assistant until a provider, authenticated context, persistence, and at least one real read-only domain tool are connected.
 
