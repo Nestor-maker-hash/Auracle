@@ -162,3 +162,34 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
   .welcome h1 { font-size: 33px; }
   .intelligence-drawer { padding: 22px 18px; }
 }
+
+
+/* Conversation workspace additions */
+.local-save { display: inline-flex; align-items: center; gap: 5px; color: #8a9487; font-size: 9px; }
+.local-save svg { color: #789276; }
+.recent-count { color: #a2a79f; font-size: 9px; margin: -7px 7px 0 0; }
+.recent-wrap { position: relative; display: flex; align-items: center; border-radius: 7px; }
+.recent-wrap:hover, .recent-wrap.recent-active { background: #eef2ed; }
+.recent-wrap .recent-item { flex: 1; min-width: 0; }
+.recent-delete { display: none; flex: 0 0 27px; width: 27px; height: 27px; border: 0; border-radius: 6px; background: transparent; color: #92998f; place-items: center; }
+.recent-wrap:hover .recent-delete, .recent-wrap:focus-within .recent-delete { display: grid; }
+.recent-delete:hover { color: #9c5d58; background: #f8eeee; }
+.side-link.selected { background: #f2f4f0; color: #4f624e; }
+.message-bubble { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-time { display: block; margin-top: 6px; color: #a0a69d; font-size: 9px; text-align: right; }
+.engine-notice { display: flex; gap: 10px; margin: 25px 0 0 37px; padding: 13px 14px; border: 1px solid #e9eee7; background: #fafcf9; border-radius: 10px; color: #80917c; }
+.engine-notice > svg { flex: 0 0 auto; margin-top: 1px; }
+.engine-notice strong { display: block; color: #586653; font-size: 10px; font-weight: 700; }
+.engine-notice p { margin: 4px 0 0; color: #899187; font-size: 10px; line-height: 1.55; }
+.followup-area { margin: 23px 0 10px 37px; }
+.followup-label { display: block; color: #a0a69d; font-size: 8px; font-weight: 750; letter-spacing: 1.1px; margin-bottom: 9px; }
+.followup-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.followup-chips button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #e6eae3; border-radius: 18px; background: white; padding: 8px 11px; color: #667261; font-size: 9px; }
+.followup-chips button:hover { border-color: #c4d0c1; background: #f8faf7; }
+@media (max-width: 760px) {
+  .local-save { display: none; }
+  .recent-delete { display: grid; }
+  .engine-notice, .followup-area { margin-left: 0; }
+  .followup-chips { gap: 6px; }
+  .followup-chips button { font-size: 9px; }
+}
