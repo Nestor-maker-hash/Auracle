@@ -347,7 +347,7 @@ Capture, where relevant:
 
 Implement draft, active, paused, expired, rejected, and retired states. Do not represent a supplier declaration as independently verified stock.
 
-### Step 2.3 — Implement capability and availability (F-007)
+### Step 2.4 — Implement inventory, sourcing capacity, and availability (F-007, F-054)
 
 - Store capability against a product, location, and relevant time window.
 - Support capacity and quantity ranges.
@@ -367,7 +367,7 @@ Implement draft, active, paused, expired, rejected, and retired states. Do not r
 
 Never let the AI set a verification state by itself.
 
-### Step 2.5 — Build supplier management through conversation
+### Step 2.6 — Build supplier management through conversation
 
 Users should be able to say:
 - "Add a new product."
@@ -377,7 +377,7 @@ Users should be able to say:
 
 The assistant should gather required fields conversationally, preview the proposed changes, and ask for confirmation before saving. The supplier workspace remains available for bulk or detailed editing.
 
-### Phase 2 completion gate
+### Step 2.7 — Define AI-generated digital presence foundation (F-055)\n\nThis is a design and policy foundation; public publishing can be scheduled after profile, catalogue, and evidence records are reliable.\n\n- Define supported presence types: storefront, portfolio, professional profile, service page, and producer profile.\n- Define which confirmed profile, offer, capability, and evidence fields may be used in generated drafts.\n- Label participant-declared facts, independently verified facts, and AI-generated descriptions distinctly.\n- Create private draft and preview states; no public route is enabled by default.\n- Design per-section visibility and explicit owner approval tied to the exact content version.\n- Ensure private matching does not require public publication.\n- Exclude private conversations, internal opportunity history, evidence files, and private transaction details from public output unless a separate explicit permission and lawful basis exist.\n- Define unpublish, revision, deletion, custom-domain, abuse-reporting, and takedown requirements.\n\n### Phase 2 completion gate
 
 - [ ] A supplier can onboard and maintain a profile.
 - [ ] Products and supply capabilities are stored in structured fields.
@@ -956,3 +956,29 @@ Unless a later approved decision changes scope, do not build these as launch blo
 - Autonomous sending, purchasing, contracting, or payment actions.
 
 These may be designed for future extension, but they must not delay validation of the first product-sourcing workflow.
+
+
+---
+
+## 17. AI-generated digital presence — later delivery work (F-055)
+
+This work depends on reliable profile, taxonomy, seller declaration, and evidence foundations. It may be implemented as a later phase without blocking private matching.
+
+1. Define presence templates and schema by participant need: business storefront, portfolio, professional profile, service page, producer profile, and future types.
+2. Build a generation pipeline that consumes only owner-approved profile and capability data.
+3. Store generated content as versioned drafts with field-level provenance: owner-declared, independently verified, or AI-generated.
+4. Build preview, editing, and per-section visibility controls.
+5. Implement explicit publication approval bound to the exact content version and visibility settings.
+6. Keep all generated presences private and unpublished by default.
+7. Enforce public/private data boundaries at the server and database layers; do not rely on hiding UI fields.
+8. Implement publish, unpublish, revise, and deletion workflows with audit history and retention rules.
+9. Add public-page abuse reporting, impersonation handling, takedown, and account ownership controls.
+10. Evaluate hosted subdomain routing, TLS, tenant isolation, SEO controls, and custom-domain support separately.
+
+Acceptance criteria:
+- No generated page is public without recorded owner approval for that content version.
+- The owner can choose which fields and sections are public.
+- Private matching works even when the owner has no public presence.
+- AI-generated content cannot be represented as verified evidence.
+- Inventory, reputation, and transaction states are read from authoritative records, not copied into editable page text.
+- Unpublishing removes public access while preserving only records that must legitimately be retained.
