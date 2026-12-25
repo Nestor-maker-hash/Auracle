@@ -1,13 +1,12 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import {
-  ArrowDown,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
   BriefcaseBusiness,
-  Check,
   ChevronDown,
   Compass,
   FileText,
@@ -16,7 +15,6 @@ import {
   MessageCircle,
   MoreHorizontal,
   Plus,
-  Search,
   ShieldCheck,
   Sparkles,
   UserRound,
