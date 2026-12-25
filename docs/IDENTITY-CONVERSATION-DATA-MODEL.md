@@ -27,6 +27,7 @@ This SQL is a reviewed schema draft for the first Supabase migration. It has del
 
 ~~~sql
 create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
 
 create table public.people (
   id uuid primary key default gen_random_uuid(),
