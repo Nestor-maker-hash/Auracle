@@ -4,6 +4,7 @@ export interface AIMessage {
   role: AIAuthor;
   content: string;
   name?: string;
+  toolCallId?: string;
 }
 
 export interface AIConversationInput {
