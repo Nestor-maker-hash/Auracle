@@ -1,7 +1,7 @@
 # AURACLE — Detailed Build Steps
 
 **Document type:** Engineering execution specification  
-**Product source of truth:** [README.md](README.md)  
+**Product source of truth:** [README.md — v0.6](README.md)  
 **Feature definitions:** [FEATURES.md](FEATURES.md)  
 **Release roadmap:** [BUILD-PLAN.md](BUILD-PLAN.md)  
 **Status:** Proposed implementation breakdown — not a declaration that any component has been built  
@@ -316,46 +316,46 @@ Each interactive response must have a defined action, permission check, and serv
 
 ---
 
-## 5. Phase 2 — Supplier profiles, catalogue, capability, and evidence
+## 5. Phase 2 — Governed catalogue, seller supply, capability, and evidence
 
-**Purpose:** Create trustworthy structured supply data for the matching system.
+**Purpose:** Create trustworthy, consistently classified supply data from seller declarations while keeping AURACLE in control of the canonical product taxonomy.
 
 ### Step 2.1 — Implement supplier onboarding (F-005)
 
 - Add supplier profile setup through a guided assistant conversation.
-- Ask for business identity, supply category, operating location, service area, contact preferences, and relevant business details.
+- Ask for business identity, operating location, service area, contact preferences, and relevant business details.
 - Allow users to pause and resume onboarding.
 - Explain which claims are self-declared and which require evidence.
 - Provide a dedicated supplier workspace for reviewing and maintaining the profile.
 
-### Step 2.2 — Implement product catalogue (F-006)
+### Step 2.2 — Implement AURACLE-governed product taxonomy (F-052)
 
-Define product listing records and lifecycle states.
+- Define platform-managed, versioned taxonomy records for categories, product types, synonyms, variants, attributes, and units of measure.
+- Sellers cannot create arbitrary platform-wide categories.
+- AI maps seller language to existing entries and asks clarifying questions where needed.
+- AI checks for duplicates and can propose taxonomy additions or corrections.
+- Require authorised platform review before a proposed taxonomy entry becomes canonical.
+- Add taxonomy change audit and centrally governed restricted/unsupported product rules.
 
-Capture, where relevant:
-- Product name and category.
-- Product specifications and attributes.
-- Unit and supported quantity.
-- Images and documents.
-- Price or price range and currency.
-- Minimum order quantity.
-- Available quantity or capacity.
-- Supplier type.
-- Location and delivery coverage.
-- Lead time and availability.
-- Listing status and last-updated time.
+### Step 2.3 — Implement seller offers and conversational product declarations (F-006, F-053)
 
-Implement draft, active, paused, expired, rejected, and retired states. Do not represent a supplier declaration as independently verified stock.
+- Define seller offer records separately from canonical catalogue entries.
+- Let sellers describe products, variants, specifications, prices, minimum order quantities, locations, and fulfilment terms in ordinary language.
+- Have AI propose structured records mapped to the canonical taxonomy.
+- Require the seller to review, correct, and confirm extracted information before activation.
+- Preserve the original seller declaration and confirmed structured version.
+- Capture whether the seller stocks, manufactures, sources, distributes, or can deliver each product.
 
 ### Step 2.4 — Implement inventory, sourcing capacity, and availability (F-007, F-054)
 
-- Store capability against a product, location, and relevant time window.
-- Support capacity and quantity ranges.
-- Track availability freshness.
+- Store current stock separately from additional sourcing or production capacity.
+- Store fulfilment capability, delivery areas, capacity, lead times, and limitations separately from inventory.
+- Track availability confirmation timestamps and freshness states.
+- Treat stale, unknown, or conflicting availability as unknown for critical eligibility checks.
 - Allow suppliers to update or pause availability.
 - Require request-specific confirmation before a supplier is represented as committed.
 
-### Step 2.4 — Implement evidence records and verification workflow (F-008–F-009)
+### Step 2.5 — Implement evidence records and verification workflow (F-008–F-009)
 
 - Create private evidence metadata and secure file storage.
 - Associate evidence with a specific claim, profile, product, or capability.
@@ -375,12 +375,30 @@ Users should be able to say:
 - "Pause this listing."
 - "What information is missing from my supplier profile?"
 
-The assistant should gather required fields conversationally, preview the proposed changes, and ask for confirmation before saving. The supplier workspace remains available for bulk or detailed editing.
+The assistant should gather required fields conversationally, preview proposed changes, and ask for confirmation before saving. The supplier workspace remains available for bulk or detailed editing.
 
-### Step 2.7 — Define AI-generated digital presence foundation (F-055)\n\nThis is a design and policy foundation; public publishing can be scheduled after profile, catalogue, and evidence records are reliable.\n\n- Define supported presence types: storefront, portfolio, professional profile, service page, and producer profile.\n- Define which confirmed profile, offer, capability, and evidence fields may be used in generated drafts.\n- Label participant-declared facts, independently verified facts, and AI-generated descriptions distinctly.\n- Create private draft and preview states; no public route is enabled by default.\n- Design per-section visibility and explicit owner approval tied to the exact content version.\n- Ensure private matching does not require public publication.\n- Exclude private conversations, internal opportunity history, evidence files, and private transaction details from public output unless a separate explicit permission and lawful basis exist.\n- Define unpublish, revision, deletion, custom-domain, abuse-reporting, and takedown requirements.\n\n### Phase 2 completion gate
+### Step 2.7 — Define AI-generated digital presence foundation (F-055)
+
+This is a design and policy foundation; public publishing can be scheduled after profile, catalogue, and evidence records are reliable.
+
+- Define supported presence types: storefront, portfolio, professional profile, service page, and producer profile.
+- Define which confirmed profile, offer, capability, and evidence fields may be used in generated drafts.
+- Label participant-declared facts, independently verified facts, and AI-generated descriptions distinctly.
+- Create private draft and preview states; no public route is enabled by default.
+- Design per-section visibility and explicit owner approval tied to the exact content version.
+- Ensure private matching does not require public publication.
+- Exclude private conversations, internal opportunity history, evidence files, and private transaction details from public output by default.
+- Define unpublish, revision, deletion, custom-domain, abuse-reporting, and takedown requirements.
+
+### Phase 2 completion gate
 
 - [ ] A supplier can onboard and maintain a profile.
+- [ ] AURACLE's canonical product taxonomy is platform-managed and versioned.
+- [ ] Seller language is mapped to canonical taxonomy entries; new entries require authorised approval.
+- [ ] Seller offers and declarations are stored separately from catalogue definitions.
 - [ ] Products and supply capabilities are stored in structured fields.
+- [ ] Current stock is separate from sourcing/production capacity.
+- [ ] Availability freshness and unknown states are enforced.
 - [ ] Listings have explicit lifecycle states.
 - [ ] Self-declared and verified claims are visibly distinct.
 - [ ] Evidence files are private and access-controlled.
