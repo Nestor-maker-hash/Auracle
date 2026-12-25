@@ -2,6 +2,7 @@ import {
   AURACLE_SYSTEM_INSTRUCTIONS,
   AI_CONSTITUTION_VERSION,
   MAX_TOOL_ROUNDS,
+  MAX_TOOL_CALLS_PER_ROUND,
   MAX_MESSAGES_PER_TURN,
   MAX_MESSAGE_LENGTH,
 } from "./policy";
@@ -13,6 +14,7 @@ import type {
   AIRequestContext,
   ToolExecutionContext,
   ToolExecutionResult,
+  AIProviderResult,
 } from "./types";
 
 export type AssistantTurnResult =
@@ -41,7 +43,7 @@ export async function runAssistantTurn(
   ) {
     return { status: "failed", reason: "INVALID_USER_MESSAGE" };
   }
-  if (trustedHistory.length > MAX_MESSAGES_PER_TURN) {
+  if (trustedHistory.length >= MAX_MESSAGES_PER_TURN) {
     return { status: "failed", reason: "INVALID_MESSAGE_COUNT" };
   }
   if (trustedHistory.some((message) =>
@@ -68,7 +70,7 @@ export async function runAssistantTurn(
   const toolResults: ToolExecutionResult[] = [];
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    let result;
+    let result: AIProviderResult;
     try {
       result = await provider.complete({
         system: AURACLE_SYSTEM_INSTRUCTIONS,
@@ -84,6 +86,20 @@ export async function runAssistantTurn(
     }
     if (result.kind === "message") {
       return { status: "complete", message: result.text, toolResults };
+    }
+
+    if (
+      result.calls.length === 0 ||
+      result.calls.length > MAX_TOOL_CALLS_PER_ROUND ||
+      result.calls.some((call) =>
+        !call ||
+        typeof call.id !== "string" ||
+        call.id.length === 0 ||
+        typeof call.name !== "string" ||
+        call.name.length === 0
+      )
+    ) {
+      return { status: "failed", reason: "INVALID_PROVIDER_TOOL_CALLS" };
     }
 
     messages.push({ role: "assistant", content: "", toolCalls: result.calls });
