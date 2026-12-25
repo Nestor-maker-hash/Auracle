@@ -16,17 +16,20 @@
 
 - No model provider is installed or configured.
 - Approval-gated tools are deliberately not executable through an ordinary model-generated tool call yet; a future application approval flow must attach and verify a short-lived approval against the exact action before enabling that path.
-- No authentication/person identity service is connected, so there is no safe authenticated chat endpoint yet.
+- Supabase SSR browser/server clients, cookie refresh proxy, email/password auth actions, and an email-confirmation callback are now present in the repository. They require project URL and publishable key environment variables.
+- A person-account resolver and authenticated conversation/message API routes are present. They expect the identity/conversation schema in `docs/IDENTITY-CONVERSATION-DATA-MODEL.md` to be generated as a migration and applied. Until that migration is applied, these endpoints return an explicit identity-not-provisioned response.
+- The schema draft has not been applied to a Supabase project and has not yet been security-tested against live accounts.
+- The chat UI still uses browser-local history and has not yet been switched to the persistent API.
 - No business-domain tools are registered.
-- No database persistence or streaming transport is connected to this runtime. Until persistence exists, the orchestrator must only be called by a server layer that supplies trusted history; do not pass browser-authored assistant/tool history.
+- No model provider or streaming transport is connected. The orchestrator must only be called by a server layer that supplies trusted history; do not pass browser-authored assistant/tool history.
 - The existing browser conversation history remains local-only.
 - This foundation must not be described as a working AI assistant until a provider, authenticated context, persistence, and at least one real read-only domain tool are connected.
 
 ## Next implementation sequence
 
-1. Choose and configure the first model provider behind the adapter.
-2. Connect authenticated Supabase session to server-owned person context.
-3. Add persistent conversation storage and ownership checks.
+1. Generate and apply the identity/conversation migration, then test RLS with two separate accounts.
+2. Switch the chat UI from localStorage to the authenticated persistent conversation API.
+3. Choose and configure the first model provider behind the adapter.
 4. Add the first read-only tools: governed catalogue lookup and seller supply search.
 5. Add structured clarification/request drafts.
 6. Add UI streaming and render tool results as typed conversation parts.
