@@ -229,3 +229,37 @@ A fact's existence in the private person record does not make it public. Its per
 
 The fact-by-fact model is the authoritative foundation for AURACLE's evolving person database. Conversation history is not itself a public profile, a verified identity record, or blanket consent to use every statement for every purpose.
 
+## 13. Continuous learning with user control
+
+**Decision: AURACLE may continuously identify and structure useful, non-sensitive information during ordinary conversations without interrupting the person to approve every extraction.** This is a permission-bounded learning process, not blanket consent to store or use everything a person says.
+
+### Extraction and interruption rules
+
+- AI may extract a potentially useful fact when it is relevant to the person's ongoing goals or to a clearly disclosed platform function.
+- Routine extraction does not require a confirmation prompt for every small detail. The resulting fact must retain its actual provenance and epistemic status; an AI inference remains an inference.
+- The person must have accessible ways to inspect, correct, confirm, reject, withdraw, and manage eligible stored facts.
+- AURACLE should ask a clarifying question when ambiguity could materially affect eligibility, a recommendation, a commitment, a consequential action, or how the person is represented to others.
+- The assistant should avoid repeatedly asking for information already available with an appropriate status and freshness. It should explain when an important fact is uncertain, stale, or needs confirmation.
+- A person's silence, continued use of the assistant, or failure to correct an inference is not confirmation.
+
+### Sensitive information and purpose boundaries
+
+- Sensitive personal information and private conversational content are not extracted into the reusable person database by default.
+- Any exceptional processing must have a clearly defined and disclosed purpose, a lawful basis, and any required explicit authorisation or consent.
+- Facts collected for one purpose must not automatically become available for unrelated purposes. Each fact's permitted uses and access rules must be enforced.
+- Private conversation history is not a general-purpose evidence source, public profile, or reputation feed.
+- The person database stores selected structured facts and provenance, not a permanent transcript of every conversation.
+
+### Uses that require additional control
+
+- Ordinary, low-risk assistance may use eligible facts in context under the disclosed service rules.
+- Unconfirmed inferences may help the assistant ask better questions or tailor a private response, but must not satisfy hard eligibility requirements or be represented to another participant as confirmed facts.
+- Before a fact is used to make a consequential representation, commitment, external disclosure, or action on the person's behalf, AURACLE must obtain the required confirmation or specific approval for that action.
+- Public publication always requires explicit approval of the actual content and visibility. Permission to learn a fact is not permission to publish it.
+- Independent verification, reputation changes, eligibility decisions with material consequences, and transaction-state changes must follow their own evidence, authority, and approval rules; conversation extraction cannot bypass those controls.
+
+### Transparency and control
+
+AURACLE should make it understandable that it can learn useful information from conversations, what kinds of facts it retains, why they may be used, and how the person can review or correct them. The person must be able to manage stored facts without having to delete an entire conversation or abandon the service. Any deletion or withdrawal is subject to clearly disclosed, legitimate retention requirements, and retained records must not continue to be used beyond their permitted purpose.
+
+This decision establishes continuous, low-friction learning while preserving the distinction between an observed statement, an AI inference, a person-confirmed fact, an independently verified fact, and an authorised action.
