@@ -353,3 +353,20 @@ The dashboard should explain important uncertainty and verification scope in pla
 - The dashboard is a transparency and control interface over the structured person database; it is not a second source of truth.
 
 The Personal Intelligence Dashboard makes AURACLE's evolving understanding visible and governable by the person, while keeping private intelligence separate from public presentation.
+
+## 16. One universal person intelligence system
+
+**Decision: AURACLE maintains one universal person intelligence system for every human participant.** It does not create separate person databases or account types for buyers, sellers, suppliers, customers, professionals, job seekers, employers, or other contexts.
+
+- One permanent person ID anchors the person's identity and structured facts across the platform.
+- A person may participate in many contexts over time and simultaneously. Their context is determined by the request, activity, declared facts, permissions, and participant relationships—not by a fixed account type.
+- The same person may buy in one interaction, supply in another, seek employment in another, and represent one or more organisations in others.
+- The intelligence system combines governed fact records, current context, capabilities, goals, needs, preferences, relationships, and relevant evidence while preserving provenance, status, purpose, freshness, and access boundaries.
+- Domain-specific experiences and policies may interpret the same underlying person record differently. For example, supplier eligibility, professional hiring, and personal connection matching require distinct criteria, evidence standards, safeguards, and consent rules.
+- A fact relevant in one context must not automatically be treated as relevant or permitted in another. Purpose limitation and access rules apply at every use.
+- Organisation identities and organisation-level facts remain separate from the human person record, linked through explicit membership and representation relationships.
+- Personal reputation and organisational reputation remain distinct and domain-specific; no automatic inheritance or cross-domain score transfer is permitted.
+- The AI should infer the relevant context from the person's request and ask when ambiguity materially affects the result. It must not force the person to select a permanent buyer/seller/professional identity before receiving assistance.
+- The Personal Intelligence Dashboard is the person's private control surface over this universal person record. Public pages and domain-specific presentations are separate, consent-controlled projections.
+
+This is a foundational data and product rule: **one person, one enduring identity, one governed evolving person-intelligence record, many possible contexts.** It does not mean one universal reputation score or one unrestricted pool of personal data.
