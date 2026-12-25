@@ -5,11 +5,13 @@ export interface AIMessage {
   content: string;
   name?: string;
   toolCallId?: string;
+  toolCalls?: AIToolCall[];
 }
 
 export interface AIConversationInput {
   conversationId: string;
-  messages: AIMessage[];
+  /** Only the latest user message is accepted from the client. */
+  userMessage: string;
   purpose: string;
 }
 
