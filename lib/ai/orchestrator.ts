@@ -55,11 +55,16 @@ export async function runAssistantTurn(
   const toolResults: ToolExecutionResult[] = [];
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    const result = await provider.complete({
-      system: AURACLE_SYSTEM_INSTRUCTIONS,
-      messages,
-      tools: registry.getModelTools(),
-    });
+    let result;
+    try {
+      result = await provider.complete({
+        system: AURACLE_SYSTEM_INSTRUCTIONS,
+        messages,
+        tools: registry.getModelTools(),
+      });
+    } catch {
+      return { status: "failed", reason: "AI_PROVIDER_REQUEST_FAILED" };
+    }
 
     if (result.kind === "error") {
       return { status: "failed", reason: result.code };
@@ -83,7 +88,8 @@ export async function runAssistantTurn(
       messages.push({
         role: "tool",
         name: call.name,
-        content: JSON.stringify({ callId: call.id, ...toolResult }),
+        toolCallId: call.id,
+        content: JSON.stringify(toolResult),
       });
     }
   }
