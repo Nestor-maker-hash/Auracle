@@ -1,7 +1,7 @@
 # AURACLE — Build Plan
 
 **Document type:** Engineering implementation roadmap  
-**Product source of truth:** [Technical Product Specification v0.4](README.md)  
+**Product source of truth:** [Technical Product Specification v0.5](README.md)  
 **Historical specifications:** [v0.1](docs/archive/universal-matching-platform-technical-spec-v0.1.md) · [v0.2](docs/archive/AURACLE-technical-specification-v0.2.md) · [v0.3](docs/archive/AURACLE-technical-specification-v0.3.md)  
 **Status:** Proposed build sequence — validate decisions in Phase 0 before production implementation  
 **Last updated:** 25 December 2026
