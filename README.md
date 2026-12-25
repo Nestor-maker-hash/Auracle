@@ -1,9 +1,9 @@
 # AURACLE — Fair Opportunity Infrastructure
-## Technical Product Specification — v0.4
+## Technical Product Specification — v0.5
 
 **Status:** Proposed architecture for validation  
 **Date:** 25 December 2026  
-**Version:** v0.4 — adds conversation-derived communication reputation and consent safeguards  
+**Version:** v0.5 — establishes the AI-first conversational application as AURACLE's primary interface  
 **Working concepts:** Universal Matching, Transactional Reputation, Fair Opportunity  
 **Scope:** Product and supplier matching first; extensible to professional services, business opportunities, and consent-based personal connections.
 
@@ -11,9 +11,11 @@
 
 # 1. Product definition
 
-The Universal Matching Platform helps a person or organisation describe what they need and discovers suitable people, businesses, products, services, or opportunities that can satisfy that need.
+AURACLE is an AI-first conversational matching platform. Its primary application interface is a persistent AI assistant conversation, similar in interaction style to ChatGPT. A user describes what they need in ordinary language, and AURACLE understands the intent, asks clarifying questions, coordinates specialised platform capabilities, and presents results, explanations, comparisons, and permitted actions directly in the conversation. Supporting workspaces exist for tasks that benefit from structured management, but the default experience is conversation-first rather than a conventional marketplace dashboard.
 
-It is not simply a directory or listing marketplace. The platform combines:
+The platform helps a person or organisation discover suitable people, businesses, products, services, or opportunities that can satisfy a need.
+
+It is not a conventional marketplace with a chatbot attached. The conversation is the primary way users access AURACLE's capabilities. Behind that interface, the platform combines:
 
 1. **Intent understanding** — translate a natural-language request into precise requirements.
 2. **Discovery and matching** — find candidates that can satisfy those requirements.
@@ -37,6 +39,7 @@ The initial implementation should focus on product and supplier sourcing. The ar
 
 ## 1.1 Product principles
 
+- **Conversation-first interaction:** users access the product through a persistent AI conversation; rich results and actions appear within that conversation.
 - **Need-first discovery:** users describe the outcome they need, not just a marketplace category.
 - **Evidence over popularity:** recommendations use relevant evidence of capability and performance, not review counts alone.
 - **Fair access:** qualified participants should receive a fair share of consideration over time.
@@ -63,6 +66,7 @@ The initial implementation should focus on product and supplier sourcing. The ar
 | Opportunity | A recorded chance to be considered for a particular request, such as an invitation, shortlist placement, or buyer-facing presentation. |
 | Exposure | A candidate being shown or presented to a requester. Exposure is not necessarily a direct invitation or a completed transaction. |
 | Message request | A proposed first-contact message sent to a candidate after the requester chooses to contact them. The recipient can accept, decline, or respond according to the request policy. |
+| Assistant conversation | The user's persistent private conversation with AURACLE, used to express needs, receive results, and initiate permitted workflows. It is not a buyer–supplier message thread. |
 | Conversation | A private, permission-controlled discussion between participants after the message request is accepted or otherwise answered under the configured policy. |
 | AI conversation assistance | A clearly disclosed, consent-based AI participant or copilot that can help the parties understand, draft, summarise, and compare information in that conversation. |
 | Fair Opportunity | The policy and algorithm that distribute comparable opportunities among qualified candidates using opportunity history and controlled random selection. |
@@ -101,6 +105,8 @@ Important: opportunity, exposure, response, selection, contract, and successful 
 
 ## 4.1 Logical components
 
+0. **Conversational Application and Assistant Orchestration**
+   - Persistent assistant conversations, conversation history, streaming responses, rich interactive response rendering, approved tool orchestration, and user confirmation flows. This is the primary application interface, not the authoritative source of business state.
 1. **Identity and Access Service**
    - Accounts, sessions, organisations, memberships, roles, consent, and account status.
 2. **Profile and Capability Service**
@@ -131,7 +137,8 @@ Important: opportunity, exposure, response, selection, contract, and successful 
 
 ```mermaid
 flowchart TD
-    A[Requester describes need] --> B[Intent parsing]
+    A[User starts in AURACLE assistant conversation] --> A1[Describe need in natural language]
+    A1 --> B[Intent parsing]
     B --> C[Structured request and clarification]
     C --> D[Candidate discovery]
     D --> E[Hard requirement checks]
