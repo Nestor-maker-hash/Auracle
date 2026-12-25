@@ -4,6 +4,9 @@
 **Date:** 25 December 2026  
 **Product specification:** [README.md](README.md)  
 **Product and governance decisions:** [PHASE-0-POLICY.md](PHASE-0-POLICY.md)  
+**AI behaviour:** [AI-CONSTITUTION.md](AI-CONSTITUTION.md)  
+**AI tool boundaries:** [AI-TOOL-CONTRACTS.md](AI-TOOL-CONTRACTS.md)  
+**Runtime implementation status:** [AI-RUNTIME-IMPLEMENTATION.md](AI-RUNTIME-IMPLEMENTATION.md)  
 **Build roadmap:** [BUILD-PLAN.md](BUILD-PLAN.md)
 
 This document records the initial system architecture selected for AURACLE. It is an implementation baseline, not a claim that the infrastructure has already been deployed.
@@ -171,7 +174,30 @@ The first product-sourcing workflow follows this sequence:
 
 Each stage must be independently testable and auditable.
 
-## 11. Architecture decisions still open
+## 11. AI runtime implementation boundary
+
+The first runtime foundation lives under `lib/ai/`:
+- Shared types define provider messages, tool calls, server-owned request context, approvals, and tool results.
+- A provider registry keeps model-specific code outside domain services.
+- A tool registry exposes only explicitly registered, non-system-only tools to the model.
+- The orchestrator validates conversation and purpose context, bounds message/tool rounds, and routes tool calls through the registry.
+- Approval-gated tools require a server-verified approval; system-only tools cannot be invoked by the model.
+
+This is infrastructure scaffolding, not a live AI integration. No model provider, authenticated person context, persistent conversation store, or business-domain tool is connected yet. See [AI-RUNTIME-IMPLEMENTATION.md](AI-RUNTIME-IMPLEMENTATION.md) for the exact implementation status and next steps.
+
+## 12. Initial end-to-end workflow readiness
+
+The first product-sourcing workflow is not considered live until:
+1. Authentication resolves the permanent person ID server-side.
+2. Conversation persistence and ownership checks are implemented.
+3. A provider adapter is configured and model calls are bounded.
+4. At least one real read-only catalogue/supply tool is connected.
+5. Tool schemas and results are validated.
+6. Hard eligibility and availability checks are enforced by backend services.
+7. UI renders actual tool results and clearly labels unknown/stale information.
+8. Approval and audit controls exist before any external side effect.
+
+## 13. Architecture decisions still open
 
 The following are intentionally deferred to detailed design:
 - exact durable queue and worker technology;
