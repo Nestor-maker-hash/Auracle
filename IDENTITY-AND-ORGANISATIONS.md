@@ -263,3 +263,34 @@ The fact-by-fact model is the authoritative foundation for AURACLE's evolving pe
 AURACLE should make it understandable that it can learn useful information from conversations, what kinds of facts it retains, why they may be used, and how the person can review or correct them. The person must be able to manage stored facts without having to delete an entire conversation or abandon the service. Any deletion or withdrawal is subject to clearly disclosed, legitimate retention requirements, and retained records must not continue to be used beyond their permitted purpose.
 
 This decision establishes continuous, low-friction learning while preserving the distinction between an observed statement, an AI inference, a person-confirmed fact, an independently verified fact, and an authorised action.
+
+## 14. Conversation history and structured person data are separate
+
+**Decision: Conversation history and the structured person database have independent records, controls, and lifecycles.** Neither is merely a copy or a view of the other.
+
+### Separate data domains
+
+- Conversation history stores messages and interaction context so the person can review or resume conversations, subject to the applicable retention and deletion policy.
+- The structured person database stores selected, individually governed facts with their own provenance, epistemic status, lifecycle status, permitted purposes, visibility, and audit history.
+- A fact may reference the conversation or message that supplied its source, but the fact record is not the message itself and must not require retaining the entire conversation indefinitely.
+- Conversation history must not automatically be exposed as a profile, searchable fact set, reputation evidence, or public content.
+- A person's organisation records, transactions, consent records, and other independently governed records also retain their own lifecycle rules.
+
+### Independent user controls
+
+- Deleting a conversation does not automatically delete a separately retained structured fact that has a valid, disclosed purpose and lawful retention basis.
+- Correcting, withdrawing, or requesting deletion of a structured fact does not automatically delete the conversation in which it appeared.
+- Deleting a structured fact must stop future uses that depended on that fact, except where a narrowly defined and lawful retention or dispute requirement applies.
+- Deleting a conversation must remove or de-identify the conversation content according to the applicable deletion policy. A surviving fact may retain only the minimum source/provenance metadata needed for accountability, and must not retain a hidden copy of deleted message content.
+- If a fact cannot be justified or understood without source content that is being deleted, AURACLE should reassess whether the fact can legitimately remain active. It may need to be withdrawn, restricted, or deleted.
+- The person must be able to manage conversation history and structured facts through understandable, separate controls. The interface should explain the scope and consequences before a destructive action.
+
+### Dependency, audit, and retention safeguards
+
+- Source references between conversations and facts must be explicit and access-controlled; they must not create a back door for retrieving deleted or restricted content.
+- Deletion and correction workflows must account for derived records, caches, search indexes, embeddings, and downstream projections so restricted information is not left available through secondary systems.
+- Audit records should preserve only what is necessary to demonstrate authorised actions and comply with legitimate obligations; they must not become a workaround for retaining deleted conversation content.
+- Legal, safety, fraud-prevention, or transaction-dispute retention exceptions must be narrowly scoped, documented, access-controlled, time-limited where possible, and disclosed as required.
+- AURACLE must define detailed retention periods, deletion propagation, backup expiry, and lawful exceptions before launch; this decision establishes the separation principle, not those final schedules.
+
+This separation gives people meaningful control over both what they said and what AURACLE has learned as structured information. It prevents deleting one record type from accidentally destroying unrelated records, while ensuring that a surviving fact cannot be used to evade a valid deletion or privacy request.
