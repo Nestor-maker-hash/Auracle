@@ -16,7 +16,7 @@ The README remains the authoritative product and architecture specification. Thi
 
 ## 2. Product outcome
 
-Build a need-first matching platform that helps a requester describe an outcome, discovers capable suppliers, filters candidates against hard requirements, and distributes consideration fairly among qualified candidates. It then supports permission-based contact, negotiation, transaction evidence, and trustworthy reputation.
+Build an AI-first, conversation-led matching platform. The primary application interface is a persistent assistant conversation, similar in interaction style to ChatGPT. Users describe outcomes in natural language; AURACLE asks clarifying questions, coordinates specialised services, and presents results and actions as rich conversational responses. Behind that interface, the platform discovers capable suppliers, filters candidates against hard requirements, distributes consideration fairly among qualified candidates, and supports permission-based contact, negotiation, transaction evidence, and trustworthy reputation. Dedicated workspaces support structured management but are secondary to the conversational home.
 
 **Initial market:** product and supplier sourcing.  
 **Initial release:** one validated product category and geography, selected during Phase 0.  
@@ -44,12 +44,13 @@ Do not attempt a universal multi-domain launch as the first release.
 
 Build a narrow, end-to-end product-sourcing workflow before broadening categories:
 
-**Request → structured requirements → candidate discovery → hard eligibility → evidence/verification → qualified pool → Fair Opportunity → explainable shortlist → approved message request → conversation/deal room → agreement → transaction evidence → outcome → reputation update.**
+**User conversation → intent understanding and clarification → confirmed structured request → candidate discovery → hard eligibility → evidence/verification → qualified pool → Fair Opportunity → rich conversational shortlist → approved message request → private participant conversation/deal room → agreement → transaction evidence → outcome → reputation update.**
 
 Keep interfaces between services explicit. AI should be replaceable independently of the deterministic policy and transaction core.
 
 ### Suggested architecture boundaries
 
+- Conversational application shell, conversation history, assistant orchestration, and rich response rendering
 - Identity, accounts, organisations, memberships, and access control
 - Profiles, products, supplier capabilities, capacity, and availability
 - Request intake and structured intent
@@ -94,6 +95,11 @@ Work:
 
 Work:
 - Implement account registration, authentication, sessions, and account recovery.
+- Build the AI-first application shell: persistent conversation list/history, message composer, streaming assistant responses, and responsive conversation layout.
+- Define a typed assistant orchestration boundary so the conversational interface calls approved AURACLE capabilities rather than containing business rules itself.
+- Add rich response types for clarification prompts, candidate cards, comparisons, evidence summaries, progress/status updates, and explicit action confirmations.
+- Persist conversation metadata and messages with user-scoped access, retention controls, and audit-safe references; do not mix assistant conversations with buyer–supplier private threads.
+- Provide supporting workspace navigation for profile, catalogue, organisation, reputation, connections, and transactions without making dashboard navigation the default workflow.
 - Implement individual and organisation profiles, organisation membership, and least-privilege roles.
 - Add account status, profile visibility controls, and domain-scoped discoverability.
 - Establish tenant/organisation data boundaries and server-side authorisation.
@@ -126,8 +132,10 @@ Work:
 **Goal:** Turn a buyer's natural-language need into a validated request and a candidate set.
 
 Work:
-- Build request creation and lifecycle.
-- Use AI to propose structured fields from natural language.
+- Build request creation and lifecycle as a conversation-led workflow initiated from the primary assistant interface.
+- Use AI to propose structured fields from natural language, preserving the user's original wording and the confirmed structured request.
+- Render clarification questions and request summaries as interactive conversational elements; allow users to correct details without restarting the workflow.
+- Keep a dedicated request detail workspace available for reviewing or editing complex structured requirements.
 - Validate required fields deterministically and ask the buyer to clarify missing or ambiguous constraints.
 - Store the original request and the confirmed structured version.
 - Build candidate retrieval by category, specifications, location, capacity, availability, and other relevant attributes.
@@ -135,7 +143,7 @@ Work:
 - Explain why each candidate qualifies, fails, or has unknown/unverified information.
 - Record the matching policy/model version used for each run.
 
-**Deliverables:** buyer request flow; structured intent; candidate discovery; hard-filter engine; explainable candidate results.
+**Deliverables:** conversational buyer request flow; structured intent; clarification interaction; candidate discovery; hard-filter engine; rich, explainable candidate results rendered in the assistant conversation.
 
 **Exit gate:** test cases demonstrate that hard constraints (including quantity, location, deadline, required capability, verification threshold, and exclusions) are never overridden by AI ranking or randomisation.
 
@@ -191,7 +199,7 @@ Work:
 - Record explicit commitments separately from verified completion.
 - Add blocking, reporting, moderation, notification, and abuse controls.
 
-**Deliverables:** message-request workflow; private messaging; AI copilot with consent; deal-room records; notification and safety controls.
+**Deliverables:** message-request workflow initiated from assistant recommendations; separate private participant messaging; AI copilot with consent; deal-room records; notification and safety controls. The user's AURACLE assistant thread remains distinct from the buyer–supplier conversation.
 
 **Exit gate:** no unapproved outbound message or commitment can be sent; declined requests do not open private conversations; non-participants cannot access conversation data.
 
