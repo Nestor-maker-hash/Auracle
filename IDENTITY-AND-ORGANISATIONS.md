@@ -159,3 +159,73 @@ This approach makes AURACLE's person database an evolving intelligence layer bui
 - Account recovery and identity resolution must not rely solely on AI inference from conversation history.
 
 The permanent person ID is an internal identity anchor, not a public identifier and not proof that a real-world identity has been independently verified.
+
+## 12. Fact-by-fact person information records
+
+**Decision: AURACLE stores extracted person information as individual, traceable fact records, not as an undifferentiated AI-generated profile.**
+
+Each fact is independently represented so that one uncertain or outdated detail does not contaminate the rest of a person's record. AURACLE can learn from continuous conversations, but an AI-extracted statement is not automatically a confirmed truth.
+
+### Fact record requirements
+
+Each structured fact should retain, as applicable:
+
+- **Subject:** the person the fact is about, referenced by the permanent person ID.
+- **Fact type and value:** a governed attribute type and its structured value (for example, a skill, product offered, service capability, preferred delivery area, or current availability).
+- **Provenance:** where the information came from, such as a direct person statement, an AI inference from conversation, an authorised document, a platform-recorded transaction, or an independent verification source.
+- **Evidence reference:** a protected reference to supporting evidence where one exists; sensitive source material is not copied into public profile data.
+- **Epistemic status:** what AURACLE is entitled to claim about the fact.
+- **Lifecycle status:** whether the fact is active, awaiting clarification, outdated, disputed, withdrawn, superseded, or otherwise no longer usable.
+- **Confidence and review state:** model confidence may help decide whether to ask a question, but confidence is not proof and cannot replace confirmation or verification.
+- **Time information:** when the fact was observed or asserted, when it was last confirmed or verified, and when it should expire or be reviewed if time-sensitive.
+- **Purpose and access:** the permitted uses of the fact (such as private matching, recommendations, or an owner-approved public profile) and its visibility/consent state.
+- **Audit history:** who or what created, changed, confirmed, disputed, verified, or withdrew the fact, with timestamps and relevant policy/model version where applicable.
+
+### Keep provenance, epistemic status, and lifecycle separate
+
+These are related but distinct dimensions. For example, a fact can be person-declared and later become outdated; an AI inference can be awaiting confirmation while still active as a question to clarify; a verified fact can later be disputed or expire.
+
+**Provenance examples**
+- Person-declared in conversation.
+- AI-inferred from conversational context.
+- Supplied in a document or other evidence.
+- Recorded by AURACLE through an interaction or transaction.
+- Confirmed by an independent verification source.
+
+**Epistemic status examples**
+- Inferred — not yet confirmed by the person.
+- Person-confirmed.
+- Independently verified, with the verification scope and source recorded.
+- Unconfirmed or unknown.
+
+**Lifecycle status examples**
+- Awaiting clarification.
+- Active.
+- Outdated or expired.
+- Disputed or under review.
+- Withdrawn by the person.
+- Superseded by a newer fact.
+
+A person-declared fact must not be labelled independently verified merely because it was entered into AURACLE. A person-confirmed fact is confirmation of what the person asserts; it is not necessarily independent proof. Independent verification must identify what was checked, by whom or by what authorised source, and within what scope.
+
+### AI extraction and confirmation rules
+
+1. AI may identify a candidate fact from a conversation and propose a structured record.
+2. Until the person confirms it, an inferred fact must remain visibly unconfirmed and must not be presented as something the person explicitly declared.
+3. AURACLE should ask for clarification when ambiguity materially affects matching, eligibility, a commitment, or public representation.
+4. The person can confirm, correct, reject, or withdraw a proposed fact.
+5. AI must not silently upgrade a fact's epistemic status or claim independent verification.
+6. Matching policies must define which fact types and statuses are eligible for each use. An unconfirmed inference may help the assistant ask a better question, but must not satisfy a hard eligibility requirement or be presented as verified evidence.
+7. Sensitive information and private conversational content are excluded from extraction or downstream use unless a clearly defined, lawful purpose and the required user authorisation permit it.
+8. Changes must preserve the prior value and history where needed for audit, dispute resolution, and legitimate retention; correction must not silently rewrite historical transaction evidence.
+
+### Freshness and change
+
+Time-sensitive facts must have explicit freshness rules. For example, current stock and delivery capacity may require frequent reconfirmation, while a completed qualification may not need the same expiry cycle. Expired facts are not treated as current. AURACLE may prompt the person to refresh them, and must show when a relevant fact was last confirmed or verified.
+
+### Visibility and use
+
+A fact's existence in the private person record does not make it public. Its permitted use and visibility are governed separately. Private matching may use eligible facts under the platform's disclosed rules, but public profiles and generated pages may display only fields the person has explicitly approved for publication. The person must be able to inspect and correct the structured record and understand important uses of their information.
+
+The fact-by-fact model is the authoritative foundation for AURACLE's evolving person database. Conversation history is not itself a public profile, a verified identity record, or blanket consent to use every statement for every purpose.
+
