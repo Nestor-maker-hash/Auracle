@@ -1840,3 +1840,20 @@ The annual Reputation Year in Review may include communication dimensions such a
 - Corrections and appeals are append-only and auditable.
 - Communication reputation remains separate from verified fulfilment and quality scores.
 - Annual reports distinguish conversation-derived evidence from transaction-derived evidence.
+
+
+
+
+
+---
+
+# AURACLE Technical Specification History
+
+This repository preserves the evolution of AURACLE — Fair Opportunity Infrastructure.
+
+| Version | Document | Description |
+|---|---|---|
+| v0.1 | [Original Universal Matching Platform Specification](docs/archive/universal-matching-platform-technical-spec-v0.1.md) | Initial universal matching platform concept. |
+| v0.2 | [AURACLE Technical Specification](docs/archive/AURACLE-technical-specification-v0.2.md) | Evolution into AURACLE. |
+| v0.3 | [AURACLE Technical Specification](docs/archive/AURACLE-technical-specification-v0.3.md) | Expanded reputation, AI-assisted messaging and customer connections. |
+| v0.4 | Current README | Current authoritative specification. |
