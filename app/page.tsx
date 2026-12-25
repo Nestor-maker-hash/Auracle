@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowUp, ArrowUpRight, AudioLines, BriefcaseBusiness, Check, ChevronDown,
-  Compass, FileText, Globe2, Menu, MessageCircle, MoreHorizontal, Plus,
-  ShieldCheck, Sparkles, UserRound, X, Clock3, Trash2,
+  Compass, FileText, Globe2, Menu, MessageCircle, Plus,
+  ShieldCheck, Sparkles, UserRound, X, Trash2,
 } from "lucide-react";
 
 type Message = { id: string; role: "assistant" | "user"; text: string; createdAt: number };
@@ -24,6 +24,7 @@ function makeId() {
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
+function currentTimestamp() { return Date.now(); }
 function makeConversation(): Conversation {
   return { id: makeId(), title: "New conversation", messages: [], updatedAt: Date.now() };
 }
@@ -42,19 +43,23 @@ export default function Home() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Conversation[];
-        if (Array.isArray(parsed)) {
-          setConversations(parsed);
-          if (parsed.length) setActiveId([...parsed].sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+    const hydration = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as Conversation[];
+          if (Array.isArray(parsed)) {
+            setConversations(parsed);
+            if (parsed.length) setActiveId([...parsed].sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+          }
         }
+      } catch {
+        // A damaged local history should not prevent a new conversation.
       }
-    } catch {
-      // A damaged local history should not prevent a new conversation.
-    }
-    setReady(true);
+      setReady(true);
+    }, 0);
+
+    return () => window.clearTimeout(hydration);
   }, []);
 
   useEffect(() => {
@@ -77,7 +82,7 @@ export default function Home() {
     event?.preventDefault();
     const text = (value ?? draft).trim();
     if (!text) return;
-    const now = Date.now();
+    const now = currentTimestamp();
     const message: Message = { id: makeId(), role: "user", text, createdAt: now };
     if (!active) {
       const next: Conversation = { id: makeId(), title: titleFrom(text), messages: [message], updatedAt: now };
