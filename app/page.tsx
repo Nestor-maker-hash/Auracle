@@ -146,6 +146,7 @@ export default function Home() {
             <span className="breadcrumb">AURACLE <span>/</span> <strong>{active?.title ?? "New conversation"}</strong></span>
           </div>
           <div className="topbar-actions">
+            <a className="intelligence-trigger" href="/login">Sign in / Create account</a>
             <span className="local-save"><Check size={13} /> Saved on this device</span>
             <button className="intelligence-trigger" onClick={() => setShowIntelligence(true)}><Sparkles size={15} /><span>My intelligence</span></button>
             <button className="avatar top-avatar" aria-label="Open personal intelligence" onClick={() => setShowIntelligence(true)}>A</button>
