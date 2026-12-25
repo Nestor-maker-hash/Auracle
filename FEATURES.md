@@ -1,7 +1,7 @@
 # AURACLE — Feature Catalogue
 
 **Document type:** Product feature definitions  
-**Product specification:** [README.md — AURACLE Technical Product Specification v0.4](README.md)  
+**Product specification:** [README.md — AURACLE Technical Product Specification v0.5](README.md)  
 **Build roadmap:** [BUILD-PLAN.md](BUILD-PLAN.md)  
 **Status:** Product definition — features describe intended behaviour, not implementation tasks  
 **Last updated:** 25 December 2026
