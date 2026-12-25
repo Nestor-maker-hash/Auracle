@@ -1,6 +1,7 @@
 export const AI_CONSTITUTION_VERSION = "0.1.0";
 export const AI_TOOL_CONTRACT_VERSION = "0.1.0";
 export const MAX_TOOL_ROUNDS = 4;
+export const MAX_TOOL_CALLS_PER_ROUND = 8;
 export const MAX_MESSAGES_PER_TURN = 30;
 export const MAX_MESSAGE_LENGTH = 12_000;
 
