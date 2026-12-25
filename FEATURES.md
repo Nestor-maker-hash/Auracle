@@ -974,6 +974,83 @@ These are part of AURACLE's long-term direction, not automatic MVP scope. Each r
 
 ---
 
+## F-052 — AURACLE-governed product taxonomy
+
+**What it is:** The platform-owned canonical classification system for products, product types, variants, attributes, synonyms, and units of measure.
+
+**What it does:** Keeps product information consistent and searchable across sellers, buyers, and AI-assisted matching.
+
+**Who uses it:** Platform taxonomy administrators, sellers indirectly, buyers, and matching services.
+
+**Expected behaviour:**
+- AURACLE maintains the canonical taxonomy and its version history.
+- Sellers describe what they sell; they do not create arbitrary platform-wide categories.
+- AI maps seller language and synonyms to existing taxonomy entries and asks clarifying questions when needed.
+- AI checks for duplicates and may propose taxonomy additions or corrections.
+- Only authorised platform review can approve a new canonical category, product type, attribute, or unit.
+- The taxonomy supports expansion across product domains; a pilot category is a rollout choice, not a permanent architecture limit.
+- Restricted or unsupported products can be governed centrally.
+
+**Important boundaries:** AI suggestions and seller declarations do not change the canonical taxonomy until approved. Taxonomy approval is not product verification.
+
+## F-053 — Conversational seller supply declaration
+
+**What it is:** A conversational onboarding and update capability through which a seller describes their business, products, stock, sourcing, production, and fulfilment capabilities.
+
+**What it does:** Makes supply information easy to provide while ensuring it is stored in consistent structured records.
+
+**Who uses it:** Individual sellers, business owners, organisation members, and platform operations.
+
+**Expected behaviour:**
+- Sellers can describe products, variants, specifications, quantities, units, prices, minimum orders, locations, delivery areas, lead times, and limitations in ordinary language.
+- AI proposes structured records mapped to AURACLE's taxonomy.
+- The seller can review, correct, and confirm extracted information before it becomes an active declaration.
+- Sellers can declare whether they currently stock, manufacture, source, distribute, or can deliver a product.
+- The assistant can request missing information only where it materially affects understanding or matching.
+- Sellers can update information conversationally or through structured workspaces.
+- The original declaration and confirmed structured version remain traceable.
+
+**Important boundaries:** AI extraction is a proposal until confirmed. Seller declarations are not independent verification or a commitment to fulfil a future request.
+
+## F-054 — Inventory, sourcing capacity, and availability freshness
+
+**What it is:** Separate records for current stock, additional sourcing or production capacity, fulfilment capability, and time-sensitive availability.
+
+**What it does:** Prevents AURACLE from confusing stock on hand with what a seller may be able to source or produce later.
+
+**Who uses it:** Sellers, buyers, matching services, and platform operations.
+
+**Expected behaviour:**
+- Current stock quantity and unit are stored separately from sourcing or production capacity.
+- Delivery areas, fulfilment capacity, lead times, and limitations are stored independently of product inventory.
+- Availability has a confirmation timestamp and configurable freshness state.
+- Stale, unknown, conflicting, or unconfirmed values are labelled and cannot silently pass critical eligibility checks.
+- Matching can request a fresh confirmation before presenting a seller as currently able to fulfil.
+- Changes preserve an audit history.
+
+**Important boundaries:** A declared quantity is not guaranteed stock. Sourcing capacity is not current inventory. Final availability and delivery terms require request-specific confirmation and agreement.
+
+## F-055 — AI-generated digital presence
+
+**What it is:** An AI-assisted capability that turns participant-approved information into an appropriate digital storefront, portfolio, professional profile, service page, or other presence.
+
+**What it does:** Helps participants become understandable and discoverable without requiring them to independently design and maintain a website.
+
+**Who uses it:** Individuals, businesses, professionals, creators, producers, and organisation administrators.
+
+**Expected behaviour:**
+- AURACLE can propose a presence type and structure based on the participant's stated goals and confirmed information.
+- Generated sections may include business or professional introduction, products, services, capabilities, work samples, project portfolio, credentials, locations, availability, and contact/request actions where appropriate.
+- Participants can preview, edit, approve, and choose visibility by section or field.
+- Every generated presence is private and unpublished by default.
+- Explicit owner approval is required before public publication and must apply to the actual content and visibility settings.
+- Owners can unpublish, revise, or request deletion, subject to legitimate retention obligations.
+- Public pages distinguish self-declared claims, independently verified facts, and AI-generated descriptions.
+- Private matching remains possible without a public page.
+- Public pages can use an AURACLE-hosted subdomain; custom domains are a later capability subject to domain and operational decisions.
+
+**Important boundaries:** AI must not invent credentials, clients, projects, testimonials, verification, inventory, or performance claims. Public presence does not replace authoritative profile, inventory, evidence, reputation, or transaction records.
+
 # 14. Shared product behaviour and user safeguards
 
 The following rules apply across features:
@@ -997,7 +1074,7 @@ The following rules apply across features:
 |---|---|---|
 | Conversational application interface | F-000 | Primary application experience; foundational |
 | Accounts and organisations | F-001–F-004 | Foundation |
-| Supplier and evidence | F-005–F-009 | Core |
+| Supplier and evidence | F-005–F-009, F-052–F-054 | Core; taxonomy governed by AURACLE |
 | Request and matching | F-010–F-016 | Core |
 | Fair Opportunity | F-017–F-020 | Core differentiator |
 | Reputation and membership | F-021–F-025 | Reputation core; membership modifier remains gated |
@@ -1005,7 +1082,7 @@ The following rules apply across features:
 | Transactions | F-033–F-038 | Transaction records and evidence; payment custody gated |
 | Reporting and conversation intelligence | F-039–F-041 | Annual report and conversation reputation staged behind consent and evidence gates |
 | Operations and governance | F-042–F-046 | Essential controls and monitoring |
-| Future domains | F-047–F-051 | Not part of initial MVP |
+| Future domains | F-047–F-051 | Domain expansion staged |\n| Governed catalogue and generated presence | F-052–F-055 | Taxonomy and supply intelligence foundational; public presence staged behind owner consent |
 
 The release scope is a product-level guide, not a technical schedule. Exact sequencing and implementation dependencies belong in BUILD-PLAN.md and the later BUILD-STEPS.md.
 
