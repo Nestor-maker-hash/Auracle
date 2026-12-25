@@ -1,0 +1,96 @@
+import {
+  AURACLE_SYSTEM_INSTRUCTIONS,
+  AI_CONSTITUTION_VERSION,
+  MAX_TOOL_ROUNDS,
+  MAX_MESSAGES_PER_TURN,
+  MAX_MESSAGE_LENGTH,
+} from "./policy";
+import { getAIProvider } from "./provider";
+import { AIToolRegistry } from "./tool-registry";
+import type {
+  AIConversationInput,
+  AIMessage,
+  AIRequestContext,
+  ToolExecutionContext,
+  ToolExecutionResult,
+} from "./types";
+
+export type AssistantTurnResult =
+  | { status: "complete"; message: string; toolResults: ToolExecutionResult[] }
+  | { status: "needs_clarification"; message: string; toolResults: ToolExecutionResult[] }
+  | { status: "unavailable"; reason: "provider_not_configured" }
+  | { status: "failed"; reason: string };
+
+export async function runAssistantTurn(
+  input: AIConversationInput,
+  serverContext: AIRequestContext,
+  registry: AIToolRegistry,
+  verifyApproval: Parameters<AIToolRegistry["execute"]>[3],
+): Promise<AssistantTurnResult> {
+  if (!input.conversationId || input.conversationId !== serverContext.conversationId) {
+    return { status: "failed", reason: "CONVERSATION_CONTEXT_MISMATCH" };
+  }
+  if (input.purpose !== serverContext.purpose) {
+    return { status: "failed", reason: "PURPOSE_CONTEXT_MISMATCH" };
+  }
+  if (input.messages.length === 0 || input.messages.length > MAX_MESSAGES_PER_TURN) {
+    return { status: "failed", reason: "INVALID_MESSAGE_COUNT" };
+  }
+  if (input.messages.some((message) =>
+    !["user", "assistant", "tool"].includes(message.role) ||
+    typeof message.content !== "string" ||
+    message.content.length > MAX_MESSAGE_LENGTH
+  )) {
+    return { status: "failed", reason: "INVALID_MESSAGE" };
+  }
+
+  let provider;
+  try {
+    provider = getAIProvider();
+  } catch {
+    return { status: "unavailable", reason: "provider_not_configured" };
+  }
+
+  const messages: AIMessage[] = [...input.messages];
+  const toolResults: ToolExecutionResult[] = [];
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    const result = await provider.complete({
+      system: AURACLE_SYSTEM_INSTRUCTIONS,
+      messages,
+      tools: registry.getModelTools(),
+    });
+
+    if (result.kind === "error") {
+      return { status: "failed", reason: result.code };
+    }
+    if (result.kind === "message") {
+      return { status: "complete", message: result.text, toolResults };
+    }
+
+    for (const call of result.calls) {
+      const toolContext: ToolExecutionContext = {
+        ...serverContext,
+        constitutionVersion: AI_CONSTITUTION_VERSION,
+      };
+      const toolResult = await registry.execute(
+        call.name,
+        call.input,
+        toolContext,
+        verifyApproval,
+      );
+      toolResults.push(toolResult);
+      messages.push({
+        role: "tool",
+        name: call.name,
+        content: JSON.stringify({ callId: call.id, ...toolResult }),
+      });
+    }
+  }
+
+  return {
+    status: "needs_clarification",
+    message: "I need one more step to complete that. Please narrow or clarify the request.",
+    toolResults,
+  };
+}
