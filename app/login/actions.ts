@@ -8,10 +8,10 @@ function readCredentials(formData: FormData) {
   const password = String(formData.get("password") ?? "");
 
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("Enter a valid email address.");
+    redirect("/login?error=Enter%20a%20valid%20email%20address");
   }
   if (password.length < 8 || password.length > 128) {
-    throw new Error("Password must be between 8 and 128 characters.");
+    redirect("/login?error=Password%20must%20be%208%E2%80%93128%20characters");
   }
 
   return { email, password };
