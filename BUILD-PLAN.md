@@ -1,7 +1,7 @@
 # AURACLE — Build Plan
 
 **Document type:** Engineering implementation roadmap  
-**Product source of truth:** [Technical Product Specification v0.5](README.md)  
+**Product source of truth:** [Technical Product Specification v0.6](README.md)  
 **Historical specifications:** [v0.1](docs/archive/universal-matching-platform-technical-spec-v0.1.md) · [v0.2](docs/archive/AURACLE-technical-specification-v0.2.md) · [v0.3](docs/archive/AURACLE-technical-specification-v0.3.md)  
 **Status:** Proposed build sequence — validate decisions in Phase 0 before production implementation  
 **Last updated:** 25 December 2026
@@ -256,7 +256,7 @@ Work:
 
 **Exit gate:** product, fairness, safety, operational, and legal owners explicitly approve expansion. Growth metrics alone are not sufficient.
 
-### Later expansion — New domains
+### Later expansion — New domains and AI-generated digital presence
 
 Only after the product-sourcing pilot is stable:
 - **Professional services:** scopes, milestones, deliverables, acceptance, and service-specific reputation.
@@ -365,3 +365,22 @@ This gives the team a working, testable foundation and prevents fairness or repu
 - Update phase status only when its exit gate is met.
 - Do not mark a feature complete because its UI exists; verify permissions, data integrity, failure handling, auditability, and acceptance tests.
 - Any change to reputation, Fair Opportunity, membership influence, consent, or payment custody requires explicit product-policy review and updated tests.
+
+
+## 11. AI-generated digital presence
+
+Treat generated storefronts, portfolios, professional profiles, and service pages as a product capability, not as a prerequisite for matching.
+
+The capability should be designed after the identity, profile, catalogue, and evidence foundations exist. It may be delivered in a later release once the platform can reliably distinguish participant-provided facts, verified facts, and AI-generated copy.
+
+Release requirements:
+- AURACLE proposes the appropriate presence type based on the participant's goals and confirmed information.
+- Draft generation is private and unpublished by default.
+- The owner reviews the exact content and per-section visibility before publication.
+- Explicit approval is recorded against a content version and visibility configuration.
+- Public pages never expose private assistant conversations, private participant messages, internal opportunity history, evidence documents, or transaction details by default.
+- Public presence can be unpublished and edited by its owner.
+- Private matching remains available without public publication.
+- Hosted subdomains may be used initially; custom domains require separate domain, security, abuse, and operational decisions.
+
+Do not treat the presence page as authoritative inventory or reputation data. It is a controlled presentation of information whose source records remain in the platform.
