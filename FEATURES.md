@@ -24,7 +24,7 @@ A user should be able to explain the outcome they want in ordinary language. AUR
 
 When the requester chooses to proceed, AURACLE supports permission-based introductions, message requests, private conversations, AI-assisted discussion, quotations, negotiation, agreements, and transaction records. Evidence from completed transactions can contribute to category-specific reputation. Participants can understand their own performance through private reputation reports and can build lasting customer or supplier connections after successful work.
 
-AURACLE is not simply a directory, a conventional listing marketplace, a star-rating website, or an autonomous purchasing agent. It combines need understanding, candidate discovery, evidence, fair consideration, communication, and trusted transaction workflows.
+AURACLE is an AI-first conversational platform, not a conventional marketplace with a chatbot attached. The primary application experience is a persistent assistant conversation, similar in interaction style to ChatGPT: users describe goals in natural language, and AURACLE responds with explanations, structured questions, candidate cards, comparisons, progress updates, and actionable controls inside the conversation. Supporting workspaces exist for deeper management, but they do not replace the conversational home. AURACLE is not simply a directory, a listing marketplace, a star-rating website, or an autonomous purchasing agent. It combines need understanding, candidate discovery, evidence, fair consideration, communication, and trusted transaction workflows.
 
 ## 3. People and organisations using AURACLE
 
@@ -57,6 +57,35 @@ External providers that may supply identity, business, credential, payment, safe
 The AI capability that helps users express needs, understand results, compare information, draft communications, and navigate workflows. It is an assistant, not an authority that can invent facts, approve users, commit participants, move money, or declare a transaction successful.
 
 ---
+
+
+## Foundational experience — AI-first conversational application
+
+## F-000 — Conversational AI-first application interface
+
+**What it is:** The primary user experience and interaction model for the entire AURACLE application. AURACLE opens as an AI assistant conversation, not as a traditional marketplace dashboard.
+
+**What it does:** Gives users one natural-language place to describe needs, ask questions, continue previous work, inspect recommendations, and initiate permitted actions. The assistant coordinates AURACLE's specialised services and presents their results in a conversational, understandable form.
+
+**Who uses it:** All users. The assistant adapts its available capabilities and context to the user's identity, permissions, active domain, and current workflow.
+
+**Expected behaviour:**
+- The default authenticated home is a persistent conversation interface with a clear message composer.
+- Users can express requests in ordinary language without first navigating categories, filters, or marketplace forms.
+- The assistant can ask contextual follow-up questions, preserve conversation context, and allow users to correct earlier details.
+- Responses can contain rich interactive content such as candidate cards, side-by-side comparisons, quotations, evidence summaries, progress indicators, confirmation prompts, and transaction status.
+- Users can open, search, rename, archive, and resume prior conversations or work threads, subject to retention and privacy policy.
+- The assistant can invoke specialised AURACLE capabilities such as profile management, supplier discovery, eligibility checks, Fair Opportunity, messaging, reputation, and transaction workflows.
+- Supporting areas such as profile, catalogue, connections, reputation, organisation settings, and transaction history remain available as dedicated workspaces. They complement the conversation rather than becoming the primary navigation burden.
+- The interface clearly distinguishes assistant-generated explanations, user-provided statements, verified system facts, external-source information, and unknown information.
+- Consequential actions use explicit confirmation controls within the conversation or the relevant supporting workspace.
+- The assistant explains when it cannot complete an action and offers the next safe step.
+
+**Important boundaries:**
+- The conversational interface is not itself the source of truth. Authoritative services and records control permissions, eligibility, opportunity accounting, verification, agreements, payments, fulfilment, and reputation.
+- The assistant cannot fabricate results, silently change confirmed requirements, send outreach, accept terms, or initiate financial actions without the required approval.
+- AURACLE's assistant conversation with a user is distinct from a private buyer–supplier conversation. The latter has its own participants, access controls, and consent rules.
+- A chatbot must not be used as a superficial wrapper around a conventional marketplace. Core workflows must be designed to be discoverable and usable through conversation, with dedicated workspaces where structured management is genuinely better.
 
 # 4. Account, identity, and organisation features
 
@@ -949,6 +978,7 @@ These are part of AURACLE's long-term direction, not automatic MVP scope. Each r
 
 The following rules apply across features:
 
+- **Conversation-first interaction:** The assistant is the primary application interface; supporting workspaces complement it.
 - **User approval:** AI-drafted outreach, agreements, and consequential actions require the relevant user's explicit approval.
 - **Source clarity:** The interface distinguishes user declarations, verified facts, AI summaries, and unknown information.
 - **No fabricated state:** AI cannot claim that a person is verified, a payment succeeded, goods were delivered, or an agreement was accepted without authoritative evidence.
@@ -965,6 +995,7 @@ The following rules apply across features:
 
 | Feature group | Feature IDs | Initial product-sourcing release |
 |---|---|---|
+| Conversational application interface | F-000 | Primary application experience; foundational |
 | Accounts and organisations | F-001–F-004 | Foundation |
 | Supplier and evidence | F-005–F-009 | Core |
 | Request and matching | F-010–F-016 | Core |
@@ -983,6 +1014,7 @@ The release scope is a product-level guide, not a technical schedule. Exact sequ
 The documentation set has distinct responsibilities:
 
 - **README.md:** product vision, principles, architecture, core models, policy, and technical specification.
+- **F-000:** establishes the AI-first conversational application experience across all product features.
 - **FEATURES.md (this document):** what each feature is, why it exists, who uses it, how it behaves, and its boundaries.
 - **BUILD-PLAN.md:** broad release phases and overall implementation order.
 - **BUILD-STEPS.md (to be created after feature review):** the detailed technical work required to deliver each approved feature, including dependencies, data model changes, APIs, UI, permissions, tests, and acceptance criteria.
