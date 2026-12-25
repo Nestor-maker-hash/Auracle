@@ -16,14 +16,15 @@ The README remains the authoritative product and architecture specification. Thi
 
 ## 2. Product outcome
 
-Build an AI-first, conversation-led matching platform. The primary application interface is a persistent assistant conversation, similar in interaction style to ChatGPT. Users describe outcomes in natural language; AURACLE asks clarifying questions, coordinates specialised services, and presents results and actions as rich conversational responses. Behind that interface, the platform discovers capable suppliers, filters candidates against hard requirements, distributes consideration fairly among qualified candidates, and supports permission-based contact, negotiation, transaction evidence, and trustworthy reputation. Dedicated workspaces support structured management but are secondary to the conversational home.
+Build an AI-first, conversation-led matching platform. The primary application interface is a persistent assistant conversation, similar in interaction style to ChatGPT. Users describe outcomes in natural language; AURACLE asks clarifying questions, coordinates specialised platform capabilities, and presents results, explanations, comparisons, and permitted actions as rich conversational responses. Supporting workspaces provide deeper structured management but remain secondary to the conversational home.
+
+Behind that interface, AURACLE discovers capable suppliers, filters candidates against hard requirements, distributes consideration fairly among qualified candidates, and supports permission-based contact, negotiation, transaction evidence, and trustworthy reputation.
 
 **Initial market:** product and supplier sourcing.  
 **Initial release:** one validated product category and geography, selected during Phase 0.  
 **Long-term direction:** professional services, B2B opportunities, employment/talent, knowledge and mentorship, and separately governed personal connections.
 
 Do not attempt a universal multi-domain launch as the first release.
-
 ## 3. Non-negotiable product and engineering rules
 
 1. **Qualification before fairness.** A candidate must pass every applicable hard requirement before entering a Fair Opportunity cohort. Random selection must never make an unqualified candidate eligible.
@@ -107,9 +108,9 @@ Work:
 - Establish database migration, environment configuration, secrets management, backup, and restore procedures.
 - Add rate limits, abuse reporting entry points, and basic operational logging.
 
-**Deliverables:** secure account/profile foundation; organisation membership; permission matrix; audit trail; deployment and recovery baseline.
+**Deliverables:** secure account/profile foundation; organisation membership; permission matrix; AI-first conversational application shell; conversation history and orchestration boundary; rich response rendering; audit trail; deployment and recovery baseline.
 
-**Exit gate:** automated tests prove users cannot read or mutate another organisation's private data or perform actions outside their permissions.
+**Exit gate:** automated tests prove users cannot read or mutate another organisation's private data or perform actions outside their permissions; authenticated users can use the persistent conversation interface and its approved tool boundary.
 
 ### Phase 2 — Supplier capabilities, catalogue, and evidence
 
