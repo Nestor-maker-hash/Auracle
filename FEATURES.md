@@ -1,7 +1,7 @@
 # AURACLE — Feature Catalogue
 
 **Document type:** Product feature definitions  
-**Product specification:** [README.md — AURACLE Technical Product Specification v0.5](README.md)  
+**Product specification:** [README.md — AURACLE Technical Product Specification v0.6](README.md)  
 **Build roadmap:** [BUILD-PLAN.md](BUILD-PLAN.md)  
 **Status:** Product definition — features describe intended behaviour, not implementation tasks  
 **Last updated:** 25 December 2026
@@ -1082,7 +1082,7 @@ The following rules apply across features:
 | Transactions | F-033–F-038 | Transaction records and evidence; payment custody gated |
 | Reporting and conversation intelligence | F-039–F-041 | Annual report and conversation reputation staged behind consent and evidence gates |
 | Operations and governance | F-042–F-046 | Essential controls and monitoring |
-| Future domains | F-047–F-051 | Domain expansion staged |\n| Governed catalogue and generated presence | F-052–F-055 | Taxonomy and supply intelligence foundational; public presence staged behind owner consent |
+| Future domains | F-047–F-051 | Domain expansion staged |\n| Governed catalogue and generated presence | F-052–F-055 | Foundational supply intelligence; public presence staged behind owner consent |\n| Governed catalogue and generated presence | F-052–F-055 | Taxonomy and supply intelligence foundational; public presence staged behind owner consent |
 
 The release scope is a product-level guide, not a technical schedule. Exact sequencing and implementation dependencies belong in BUILD-PLAN.md and the later BUILD-STEPS.md.
 
