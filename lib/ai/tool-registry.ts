@@ -11,7 +11,7 @@ export class AIToolRegistry {
     if (this.tools.has(definition.name)) {
       throw new Error(`Duplicate AURACLE AI tool: ${definition.name}`);
     }
-    this.tools.set(definition.name, definition as AIToolDefinition<unknown>);
+    this.tools.set(definition.name, definition as unknown as AIToolDefinition<unknown>);
   }
 
   /** Only tools approved for model invocation are advertised to the provider. */
