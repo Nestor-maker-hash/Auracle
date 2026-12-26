@@ -741,6 +741,12 @@ export default function Home() {
                   <div className="message-bubble">
                     {message.text}
                     <span className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    {message.role === "assistant" && message.profileAction && (
+                      <div className="chat-profile-action-card">
+                        <div className="chat-profile-action-copy"><strong>{message.profileAction.status === "saved_private_draft" ? "Your profile draft is ready" : "Your profile update is ready to review"}</strong><p>{message.profileAction.message}</p></div>
+                        <button className="record-action chat-review-profile" onClick={() => { setShowDiscover(false); setShowInbox(false); setShowIntelligence(true); setProfileError(""); }}>Review profile <ArrowUpRight size={14} /></button>
+                      </div>
+                    )}
                     {message.role === "assistant" && message.discoveryMatches && message.discoveryMatches.length > 0 && (
                       <div className="chat-discovery-actions">
                         <div className="chat-discovery-heading"><strong>Matches found</strong><span>{message.discoveryMatches.length} potential {message.discoveryMatches.length === 1 ? "match" : "matches"}</span></div>
