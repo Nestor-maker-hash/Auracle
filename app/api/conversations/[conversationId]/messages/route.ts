@@ -116,6 +116,32 @@ export async function POST(request: NextRequest, context: RouteContext) {
     content: row.content,
   }));
 
+  const admin = createAdminClient();
+  const { data: knownOpportunities, error: opportunityContextError } = await admin.from("opportunity_drafts")
+    .select("id,intent_type,domain,summary,requirements,unknowns,status,relationship_type,compensation_model,compensation_status,weekly_hours,location_mode,duration_text")
+    .eq("person_id", personId)
+    .in("status", ["exploring", "clarifying", "draft_ready", "owner_confirmed"])
+    .order("updated_at", { ascending: false })
+    .limit(20);
+
+  const privateOpportunityContext = opportunityContextError
+    ? ""
+    : JSON.stringify((knownOpportunities ?? []).map((item) => ({
+        id: item.id,
+        intentType: item.intent_type,
+        domain: item.domain,
+        summary: item.summary,
+        requirements: item.requirements,
+        unknowns: item.unknowns,
+        status: item.status,
+        relationshipType: item.relationship_type,
+        compensationModel: item.compensation_model,
+        compensationStatus: item.compensation_status,
+        weeklyHours: item.weekly_hours,
+        locationMode: item.location_mode,
+        durationText: item.duration_text,
+      })));
+
   registerAIProvider(new GroqProvider());
   const result = await runAssistantTurn(
     { conversationId, userMessage: content, purpose: "assistant" },
@@ -129,6 +155,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     },
     new AIToolRegistry(),
     async () => false,
+    privateOpportunityContext,
   );
 
   if (result.status !== "complete" && result.status !== "needs_clarification") {
@@ -140,18 +167,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   try {
     // The owner check above is mandatory before using the privileged client.
-    const admin = createAdminClient();
     const userStatements = [
       ...trustedHistory.filter((item) => item.role === "user").map((item) => item.content),
       content,
     ];
-
-    const { data: knownOpportunities } = await admin.from("opportunity_drafts")
-      .select("id,intent_type,domain,summary")
-      .eq("person_id", personId)
-      .in("status", ["exploring", "clarifying", "draft_ready", "owner_confirmed"])
-      .order("updated_at", { ascending: false })
-      .limit(30);
 
     const [extractedDraft, assistantInsert] = await Promise.all([
       extractOpportunityDraft(userStatements, (knownOpportunities ?? []).map((item) => ({
