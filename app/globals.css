@@ -47,7 +47,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .profile-copy span { color: #92978f; font-size: 10px; }
 .profile-chevron { margin-left: auto; color: #999e96; }
 .main-panel { min-width: 0; flex: 1; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
-.topbar { height: 63px; border-bottom: 1px solid #f0f0ed; display: flex; align-items: center; justify-content: space-between; padding: 0 35px; }
+.topbar { position: sticky; top: 0; z-index: 20; flex: 0 0 63px; height: 63px; border-bottom: 1px solid #f0f0ed; background: rgba(255, 255, 255, .97); display: flex; align-items: center; justify-content: space-between; padding: 0 35px; }
 .topbar-left, .topbar-actions { display: flex; align-items: center; gap: 13px; }
 .breadcrumb { font-size: 11px; color: #a0a49d; letter-spacing: .1px; }
 .breadcrumb span { padding: 0 7px; color: #c7cac4; }
