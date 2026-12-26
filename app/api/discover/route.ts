@@ -201,7 +201,7 @@ export async function POST(request: NextRequest) {
     unknowns: item.unknowns,
   }));
   const { data: savedResults, error: resultError } = resultRows.length
-    ? await admin.from("opportunity_match_results").insert(resultRows).select("id,match_score,fairness_adjustment,reasons,unknowns")
+    ? await admin.from("opportunity_match_results").insert(resultRows).select("id,candidate_person_id,match_score,fairness_adjustment,reasons,unknowns")
     : { data: [], error: null };
   if (resultError) return NextResponse.json({ error: "Unable to save match results." }, { status: 500 });
 
@@ -210,9 +210,9 @@ export async function POST(request: NextRequest) {
     match_result_id: result.id,
     opportunity_id: opportunityId,
     requester_person_id: personId,
-    candidate_person_id: ranked.find((item) => item.score === result.match_score && item.reasons.join("|") === (result.reasons as string[]).join("|"))?.personId,
+    candidate_person_id: result.candidate_person_id,
     exposure_type: "shown",
-  })).filter((item) => typeof item.candidate_person_id === "string");
+  }));
   if (exposures.length) {
     const { error: exposureError } = await admin.from("opportunity_match_exposures").insert(exposures);
     if (exposureError) return NextResponse.json({ error: "Matches were found but exposure accounting failed." }, { status: 500 });
