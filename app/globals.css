@@ -283,3 +283,22 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
   .inbox-composer { align-items: stretch; flex-direction: column; }
   .inbox-composer .discovery-search { align-self: flex-end; }
 }
+
+
+/* Owner-approved opportunity disclosure inside private chats */
+.disclosure-card { margin: 14px 0 4px; padding: 14px; border: 1px solid #dfe8dc; border-radius: 9px; background: #fbfdf9; }
+.disclosure-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.disclosure-card-heading strong { color: #3e583e; font-size: 11px; }
+.disclosure-card-heading span { color: #83917e; font-size: 9px; }
+.disclosure-explainer, .disclosure-timestamp { color: #7b8577; font-size: 10px; line-height: 1.6; margin: 8px 0; }
+.disclosure-card dl { display: grid; gap: 8px; margin: 12px 0 0; }
+.disclosure-card dl > div { display: grid; grid-template-columns: minmax(105px, .32fr) 1fr; gap: 10px; padding-bottom: 7px; border-bottom: 1px solid #edf1e9; }
+.disclosure-card dt { color: #798574; font-size: 9px; text-transform: capitalize; }
+.disclosure-card dd { min-width: 0; margin: 0; color: #4b5748; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.disclosure-card .discovery-search { margin-top: 12px; }
+.disclosure-private-note { margin: 13px 0 4px; color: #899184; font-size: 10px; line-height: 1.6; }
+@media (max-width: 520px) {
+  .disclosure-card { padding: 11px; }
+  .disclosure-card dl > div { grid-template-columns: 1fr; gap: 3px; }
+  .disclosure-card-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
+}
