@@ -223,7 +223,7 @@ export default function Home() {
     return () => { cancelled = true; };
   }, [showIntelligence, authenticated]);
 
-  async function savePublicProfile(publish: boolean) {
+  async function savePublicProfile(publish: boolean, unpublish = false) {
     if (profileSaving) return;
     setProfileSaving(true);
     setProfileError("");
@@ -232,7 +232,7 @@ export default function Home() {
       const response = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...publicProfile, is_published: publish ? true : publicProfile.is_published }),
+        body: JSON.stringify({ ...publicProfile, is_published: unpublish ? false : publish ? true : publicProfile.is_published, allow_matching: unpublish ? false : publicProfile.allow_matching }),
       });
       const data = await response.json() as { error?: string; profile?: PublicProfileDraft };
       if (!response.ok || !data.profile) throw new Error(data.error || "Unable to save your profile.");
@@ -837,9 +837,10 @@ export default function Home() {
                   {profileError && <p className="profile-editor-error" role="alert">{profileError}</p>}
                   {profileSaved && <p className="profile-editor-success">Profile saved.</p>}
                   <div className="record-actions profile-editor-actions">
-                    <button className="record-action muted" onClick={() => void savePublicProfile(false)} disabled={profileSaving}>{profileSaving ? "Saving…" : "Save draft"}</button>
+                    <button className="record-action muted" onClick={() => void savePublicProfile(false)} disabled={profileSaving}>{profileSaving ? "Saving…" : publicProfile.is_published ? "Save changes" : "Save draft"}</button>
                     <button className="record-action" onClick={() => void savePublicProfile(true)} disabled={profileSaving || !publicProfile.display_name.trim()}>{profileSaving ? "Saving…" : publicProfile.is_published ? "Update public profile" : "Publish profile"}</button>
                     {publicProfile.is_published && publicProfile.slug && <a className="record-action" href={`/p/${publicProfile.slug}`} target="_blank" rel="noreferrer">View profile</a>}
+                    {publicProfile.is_published && <button className="record-action muted" onClick={() => void savePublicProfile(false, true)} disabled={profileSaving}>Make profile private</button>}
                   </div>
                   <p className="record-note">Publishing makes only the fields above public. It does not publish conversations, private intelligence, contact details or opportunity drafts.</p>
                 </>
