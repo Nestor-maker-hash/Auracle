@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { usePersistentConversations } from "@/lib/conversations/use-persistent-conversations";
 import type { FormEvent } from "react";
@@ -28,12 +29,33 @@ type IntelligenceFact = {
   discoverable: boolean;
 };
 
+type PublicMemberSummary = {
+  slug: string;
+  display_name: string;
+  headline: string;
+  bio: string;
+  location_label: string;
+  experience_summary: string;
+  experience_level: string;
+  availability: string;
+  skills: string[];
+  interests: string[];
+  languages: string[];
+  services: string[];
+  products: string[];
+  work_preferences: string[];
+  portfolio_url: string;
+  website_url: string;
+};
+
 type MessageRequest = {
   id: string;
   message: string;
   status: string;
   direction: "incoming" | "outgoing";
   created_at: string;
+  threadId: string | null;
+  otherPerson: PublicMemberSummary | null;
   opportunity: { summary: string; intent_type: string } | null;
 };
 
@@ -41,6 +63,7 @@ type InboxThread = {
   id: string;
   created_at: string;
   last_message_at: string;
+  otherPerson: PublicMemberSummary | null;
   opportunity: { summary: string; intent_type: string } | null;
   last_message: string;
   last_message_is_mine: boolean;
@@ -604,7 +627,13 @@ export default function Home() {
                     <section className="inbox-chat">
                       <div className="inbox-chat-header">
                         <button className="record-action muted" onClick={() => { setActiveInboxThreadId(""); setThreadMessages([]); setDisclosurePreview(null); setDisclosedOpportunity(null); setCanApproveDisclosure(false); }}>← Back to inbox</button>
-                        <div><strong>AURACLE member</strong><p>Private person-to-person conversation</p></div>
+                        <div className="inbox-person-heading">
+                          <strong>{inboxThreads.find((thread) => thread.id === activeInboxThreadId)?.otherPerson?.display_name || "AURACLE member"}</strong>
+                          <p>{inboxThreads.find((thread) => thread.id === activeInboxThreadId)?.otherPerson?.headline || "Private person-to-person conversation"}</p>
+                          {inboxThreads.find((thread) => thread.id === activeInboxThreadId)?.otherPerson?.slug && (
+                            <Link className="inbox-profile-link" href={`/p/${encodeURIComponent(inboxThreads.find((thread) => thread.id === activeInboxThreadId)!.otherPerson!.slug)}`}>View public profile <ArrowUpRight size={12} /></Link>
+                          )}
+                        </div>
                       </div>
                       {disclosedOpportunity ? (
                         <div className="disclosure-card">
@@ -641,9 +670,19 @@ export default function Home() {
                         {messageRequests.length === 0 ? <div className="discovery-notice">No message requests yet. When someone contacts you through Discovery, their request will appear here.</div> : messageRequests.map((item) => (
                           <article className="inbox-request-card" key={item.id}>
                             <div className="match-topline"><div><strong>{item.direction === "incoming" ? "Incoming request" : "Request sent"}</strong><p>{item.direction === "outgoing" ? item.opportunity?.summary ?? "Your opportunity" : "Private message request"}</p></div><span className="row-count">{readableLabel(item.status)}</span></div>
+                            <div className="inbox-person-summary">
+                              <div className="inbox-person-avatar">{(item.otherPerson?.display_name || "A").slice(0, 1).toUpperCase()}</div>
+                              <div className="inbox-person-details">
+                                <strong>{item.otherPerson?.display_name || "AURACLE member"}</strong>
+                                <span>{item.otherPerson?.headline || "No public profile available"}</span>
+                                {item.otherPerson?.location_label && <small>{item.otherPerson.location_label}</small>}
+                                {item.otherPerson?.slug && <Link className="inbox-profile-link" href={`/p/${encodeURIComponent(item.otherPerson.slug)}`}>View public profile <ArrowUpRight size={12} /></Link>}
+                              </div>
+                            </div>
                             <p className="request-message">{item.message}</p>
-                            {item.direction === "incoming" && item.status === "pending" && <div className="match-actions"><button className="record-action muted" onClick={() => void respondToMessageRequest(item.id, "decline")}>Decline</button><button className="record-action" onClick={() => void respondToMessageRequest(item.id, "accept")}>Accept and open chat</button></div>}
-                            {item.direction === "incoming" && item.status === "accepted" && <p className="discovery-note">This request was accepted. The private chat is in Chats below.</p>}
+                            {item.direction === "incoming" && item.status === "pending" && <div className="match-actions"><button className="record-action muted" onClick={() => void respondToMessageRequest(item.id, "decline")}>Decline</button><button className="record-action" onClick={() => void respondToMessageRequest(item.id, "accept")}>Accept and reply</button></div>}
+                            {item.status === "accepted" && item.threadId && <div className="match-actions"><button className="record-action" onClick={() => void openInboxThread(item.threadId!)}>Reply in chat <ArrowUpRight size={13} /></button></div>}
+                            {item.direction === "incoming" && item.status === "declined" && <p className="discovery-note">You declined this request.</p>}
                           </article>
                         ))}
                       </section>
@@ -651,8 +690,8 @@ export default function Home() {
                         <div className="section-heading"><h3>Chats</h3><span>{inboxThreads.length}</span></div>
                         {inboxThreads.length === 0 ? <div className="discovery-notice">Accepted requests will become private chats here. You can start messaging after accepting a request.</div> : inboxThreads.map((thread) => (
                           <button className="inbox-thread-card" key={thread.id} onClick={() => void openInboxThread(thread.id)}>
-                            <span className="inbox-thread-avatar"><MessageCircle size={16} /></span>
-                            <span className="inbox-thread-copy"><strong>AURACLE member</strong><small>{thread.opportunity?.summary ?? "Private conversation"}</small><span>{thread.last_message_is_mine ? "You: " : ""}{thread.last_message || "Start the conversation"}</span></span>
+                            <span className="inbox-thread-avatar">{(thread.otherPerson?.display_name || "A").slice(0, 1).toUpperCase()}</span>
+                            <span className="inbox-thread-copy"><strong>{thread.otherPerson?.display_name || "AURACLE member"}</strong><small>{thread.otherPerson?.headline || thread.opportunity?.summary || "Private conversation"}</small><span>{thread.last_message_is_mine ? "You: " : ""}{thread.last_message || "Open chat to reply"}</span></span>
                             <time>{new Date(thread.last_message_at).toLocaleDateString()}</time>
                           </button>
                         ))}
