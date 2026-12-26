@@ -1,0 +1,205 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const FACT_KEYS = new Set([
+  "skills", "interests", "experience_level", "learning_goals",
+  "languages", "work_preferences", "availability",
+  "location_preference", "professional_summary", "portfolio_url",
+  "product_categories", "services_offered", "supply_capabilities",
+]);
+const PURPOSES = new Set(["profile_building", "opportunity_matching", "supply_discovery"]);
+const INTENTS = new Set([
+  "find_person", "offer_work", "seek_work", "source_product_service",
+  "offer_product_service", "partnership", "other",
+]);
+const RELATIONSHIPS = new Set([
+  "employment", "paid_contract", "internship", "apprenticeship",
+  "mentorship", "volunteering", "partnership", "undecided",
+]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function jsonWithin(value: unknown, maxBytes: number): boolean {
+  try {
+    return new TextEncoder().encode(JSON.stringify(value)).byteLength <= maxBytes;
+  } catch {
+    return false;
+  }
+}
+
+export async function GET() {
+  const { supabase, user, personId } = await getAuthenticatedPerson();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
+
+  const [factsResult, opportunitiesResult] = await Promise.all([
+    supabase.from("person_fact_records")
+      .select("id,fact_key,fact_value,source_type,source_conversation_id,source_message_id,epistemic_status,purpose,visibility,status,observed_at,confirmed_at,expires_at,created_at,updated_at")
+      .eq("person_id", personId)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase.from("opportunity_drafts")
+      .select("id,conversation_id,intent_type,domain,relationship_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,start_at,duration_text,schema_version,created_at,updated_at")
+      .eq("person_id", personId)
+      .order("updated_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  if (factsResult.error || opportunitiesResult.error) {
+    return NextResponse.json({ error: "Unable to load private intelligence." }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    facts: factsResult.data ?? [],
+    opportunities: opportunitiesResult.data ?? [],
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const { supabase, user, personId } = await getAuthenticatedPerson();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (!isRecord(body) || typeof body.kind !== "string") {
+    return NextResponse.json({ error: "A valid intelligence proposal is required." }, { status: 400 });
+  }
+
+  const conversationId = typeof body.conversationId === "string" ? body.conversationId : "";
+  if (!UUID.test(conversationId)) {
+    return NextResponse.json({ error: "A valid source conversation is required." }, { status: 400 });
+  }
+
+  const { data: conversation } = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("id", conversationId)
+    .eq("person_id", personId)
+    .maybeSingle();
+  if (!conversation) {
+    return NextResponse.json({ error: "Source conversation not found." }, { status: 404 });
+  }
+
+  const admin = createAdminClient();
+
+  if (body.kind === "fact_proposal") {
+    if (
+      typeof body.factKey !== "string" || !FACT_KEYS.has(body.factKey) ||
+      !PURPOSES.has(String(body.purpose)) ||
+      !["user_stated", "inferred"].includes(String(body.epistemicStatus)) ||
+      !("value" in body) || !jsonWithin(body.value, 16_384)
+    ) {
+      return NextResponse.json({ error: "Invalid fact proposal." }, { status: 400 });
+    }
+
+    const sourceMessageId = typeof body.sourceMessageId === "string" ? body.sourceMessageId : "";
+    if (!UUID.test(sourceMessageId)) {
+      return NextResponse.json({ error: "A source user message is required." }, { status: 400 });
+    }
+    const { data: sourceMessage } = await supabase
+      .from("conversation_messages")
+      .select("id")
+      .eq("id", sourceMessageId)
+      .eq("conversation_id", conversationId)
+      .eq("role", "user")
+      .maybeSingle();
+    if (!sourceMessage) {
+      return NextResponse.json({ error: "Source user message not found." }, { status: 404 });
+    }
+
+    const { data, error } = await admin.from("person_fact_records").insert({
+      person_id: personId,
+      fact_key: body.factKey,
+      fact_value: body.value,
+      source_type: "conversation",
+      source_conversation_id: conversationId,
+      source_message_id: sourceMessageId,
+      epistemic_status: body.epistemicStatus,
+      purpose: body.purpose,
+      visibility: "private",
+      status: "proposed",
+    }).select("id,fact_key,fact_value,epistemic_status,purpose,status,created_at").single();
+
+    if (error || !data) {
+      return NextResponse.json({ error: "Unable to save fact proposal." }, { status: 500 });
+    }
+    return NextResponse.json({ fact: data }, { status: 201 });
+  }
+
+  if (body.kind === "opportunity_draft") {
+    const intentType = typeof body.intentType === "string" ? body.intentType : "";
+    const summary = typeof body.summary === "string" ? body.summary.trim() : "";
+    const requirements = body.requirements ?? {};
+    const unknowns = body.unknowns ?? [];
+    const relationshipType = body.relationshipType === null || body.relationshipType === undefined
+      ? null
+      : String(body.relationshipType);
+    const locationMode = body.locationMode === undefined ? "unspecified" : String(body.locationMode);
+    const compensationStatus = body.compensationStatus === undefined ? "undecided" : String(body.compensationStatus);
+    const weeklyHours = body.weeklyHours === undefined || body.weeklyHours === null ? null : body.weeklyHours;
+    const durationText = body.durationText === undefined || body.durationText === null ? null : String(body.durationText);
+
+    if (
+      !INTENTS.has(intentType) || summary.length < 1 || summary.length > 4000 ||
+      !isRecord(requirements) || !jsonWithin(requirements, 32_768) ||
+      !Array.isArray(unknowns) || unknowns.some((item) => typeof item !== "string" || item.length > 200) ||
+      !jsonWithin(unknowns, 8192) ||
+      (relationshipType !== null && !RELATIONSHIPS.has(relationshipType)) ||
+      !["unspecified", "remote", "hybrid", "on_site"].includes(locationMode) ||
+      !["undecided", "discussing", "defined"].includes(compensationStatus) ||
+      (weeklyHours !== null && (!Number.isInteger(weeklyHours) || Number(weeklyHours) < 1 || Number(weeklyHours) > 80)) ||
+      (durationText !== null && durationText.length > 160)
+    ) {
+      return NextResponse.json({ error: "Invalid opportunity draft." }, { status: 400 });
+    }
+
+    const draft = {
+      person_id: personId,
+      conversation_id: conversationId,
+      intent_type: intentType,
+      domain: typeof body.domain === "string" ? body.domain.slice(0, 120) : null,
+      relationship_type: relationshipType,
+      summary,
+      requirements,
+      unknowns,
+      status: "exploring",
+      compensation_status: compensationStatus,
+      location_mode: locationMode,
+      weekly_hours: weeklyHours,
+      duration_text: durationText,
+    };
+
+    const { data: existing } = await admin.from("opportunity_drafts")
+      .select("id,status")
+      .eq("person_id", personId)
+      .eq("conversation_id", conversationId)
+      .eq("intent_type", intentType)
+      .in("status", ["exploring", "clarifying", "draft_ready"])
+      .maybeSingle();
+
+    const result = existing
+      ? await admin.from("opportunity_drafts").update(draft).eq("id", existing.id)
+          .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,duration_text,updated_at").single()
+      : await admin.from("opportunity_drafts").insert(draft)
+          .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,duration_text,created_at,updated_at").single();
+
+    if (result.error || !result.data) {
+      return NextResponse.json({ error: "Unable to save opportunity draft." }, { status: 500 });
+    }
+    return NextResponse.json({ opportunity: result.data }, { status: existing ? 200 : 201 });
+  }
+
+  return NextResponse.json({ error: "Unsupported intelligence proposal." }, { status: 400 });
+}
