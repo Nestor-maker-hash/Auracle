@@ -166,7 +166,14 @@ export async function POST(request: NextRequest) {
     if (row.exposure_type === "message_requested") count.requested += 1;
     exposureCounts.set(row.candidate_person_id, count);
   }
-  const alreadyRequested = new Set((priorRequestsResult.data ?? []).map((row) => row.recipient_person_id));
+  const priorRequests = priorRequestsResult.data ?? [];
+  const alreadyRequested = new Set(priorRequests.map((row) => row.recipient_person_id));
+  const priorContactSummary = {
+    previouslyContacted: alreadyRequested.size,
+    acceptedContacts: priorRequests.filter((row) => row.status === "accepted").length,
+    pendingContacts: priorRequests.filter((row) => row.status === "pending").length,
+    declinedContacts: priorRequests.filter((row) => row.status === "declined").length,
+  };
   const ranked = scored
     .filter((item) => !alreadyRequested.has(item.personId))
     .map((item) => {
@@ -256,5 +263,6 @@ export async function POST(request: NextRequest) {
     })),
     searchedPeople: grouped.size,
     eligibleMatches: eligibleCount,
+    priorContactSummary,
   });
 }
