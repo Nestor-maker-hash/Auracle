@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string };
+type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string; action_payload?: { discoveryMatches?: ConversationDiscoveryMatch[]; profileAction?: ConversationProfileAction | null } | null };
 type StoredConversation = { id: string; title: string; created_at: string; updated_at: string };
 export type ConversationDiscoveryMatch = {
   id: string;
@@ -30,7 +30,14 @@ function toConversation(row: StoredConversation): Conversation {
 }
 
 function toMessage(row: StoredMessage): ConversationMessage {
-  return { id: row.id, role: row.role, text: row.content, createdAt: new Date(row.created_at).getTime() };
+  return {
+    id: row.id,
+    role: row.role,
+    text: row.content,
+    createdAt: new Date(row.created_at).getTime(),
+    discoveryMatches: row.action_payload?.discoveryMatches ?? undefined,
+    profileAction: row.action_payload?.profileAction ?? undefined,
+  };
 }
 
 function mergeMessages(...groups: ConversationMessage[][]): ConversationMessage[] {
@@ -156,7 +163,7 @@ export function usePersistentConversations() {
       };
       const saved = toMessage(payload.message);
       const assistant = payload.assistantMessage
-        ? { ...toMessage(payload.assistantMessage), discoveryMatches: payload.discoveryMatches ?? [], profileAction: payload.profileAction ?? undefined }
+        ? toMessage({ ...payload.assistantMessage, action_payload: { discoveryMatches: payload.discoveryMatches ?? [], profileAction: payload.profileAction ?? null } })
         : null;
       setMessagesByConversation((current) => ({
         ...current,
