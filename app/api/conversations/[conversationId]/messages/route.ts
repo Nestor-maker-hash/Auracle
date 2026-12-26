@@ -291,7 +291,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
           summary: existing?.summary ?? extractedDraft.summary,
           requirements: mergedRequirements,
           unknowns: mergedUnknowns,
-          status: existing?.status ?? extractedDraft.status,
+          status: existing?.status === "owner_confirmed" || existing?.status === "draft_ready"
+            ? existing.status : extractedDraft.status,
           compensation_status: existing?.compensation_status ?? extractedDraft.compensationStatus,
           location_mode: existing?.location_mode && existing.location_mode !== "unspecified"
             ? existing.location_mode : extractedDraft.locationMode,
