@@ -20,11 +20,32 @@ export async function GET() {
     .limit(100);
   if (error) return NextResponse.json({ error: "Unable to load message requests." }, { status: 500 });
 
-  const opportunityIds = Array.from(new Set((data ?? []).map((item) => item.opportunity_id)));
+  const { data: threads, error: threadsError } = await admin.from("person_message_threads")
+    .select("id,request_id,opportunity_id,participant_one_person_id,participant_two_person_id,created_at,last_message_at")
+    .or(`participant_one_person_id.eq.${personId},participant_two_person_id.eq.${personId}`)
+    .order("last_message_at", { ascending: false })
+    .limit(100);
+  if (threadsError) return NextResponse.json({ error: "Unable to load your chats." }, { status: 500 });
+
+  const opportunityIds = Array.from(new Set([
+    ...(data ?? []).map((item) => item.opportunity_id),
+    ...(threads ?? []).map((item) => item.opportunity_id),
+  ]));
   const { data: opportunities } = opportunityIds.length
     ? await admin.from("opportunity_drafts").select("id,summary,intent_type").in("id", opportunityIds)
     : { data: [] };
   const summaries = new Map((opportunities ?? []).map((item) => [item.id, item]));
+  const threadIds = (threads ?? []).map((item) => item.id);
+  const { data: latestMessages } = threadIds.length
+    ? await admin.from("person_thread_messages")
+      .select("thread_id,content,sender_person_id,created_at")
+      .in("thread_id", threadIds)
+      .order("created_at", { ascending: false })
+    : { data: [] };
+  const latestByThread = new Map<string, { content: string; sender_person_id: string; created_at: string }>();
+  for (const message of latestMessages ?? []) {
+    if (!latestByThread.has(message.thread_id)) latestByThread.set(message.thread_id, message);
+  }
   return NextResponse.json({
     requests: (data ?? []).map((item) => ({
       id: item.id,
@@ -35,6 +56,14 @@ export async function GET() {
       responded_at: item.responded_at,
       opportunity: summaries.get(item.opportunity_id) ?? null,
       direction: item.sender_person_id === personId ? "outgoing" : "incoming",
+    })),
+    threads: (threads ?? []).map((thread) => ({
+      id: thread.id,
+      created_at: thread.created_at,
+      last_message_at: thread.last_message_at,
+      opportunity: summaries.get(thread.opportunity_id) ?? null,
+      last_message: latestByThread.get(thread.id)?.content ?? "",
+      last_message_is_mine: latestByThread.get(thread.id)?.sender_person_id === personId,
     })),
   });
 }
@@ -150,9 +179,20 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "This message request has already been answered." }, { status: 409 });
   }
 
-  const status = decision === "accept" ? "accepted" : "declined";
+  if (decision === "accept") {
+    const { data: threadId, error } = await admin.rpc("rp_accept_person_message_request", {
+      p_request_id: requestId,
+      p_recipient_person_id: personId,
+    });
+    if (error || !threadId) return NextResponse.json({ error: "Unable to accept this request and open its private chat." }, { status: 500 });
+    return NextResponse.json({
+      request: { id: requestId, status: "accepted", responded_at: new Date().toISOString() },
+      threadId,
+    });
+  }
+
   const { data, error } = await admin.from("message_requests")
-     .update({ status, responded_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .update({ status: "declined", responded_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq("id", requestId)
     .eq("recipient_person_id", personId)
     .eq("status", "pending")
