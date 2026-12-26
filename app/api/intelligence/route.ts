@@ -284,7 +284,7 @@ export async function PATCH(request: NextRequest) {
   if (body.kind === "opportunity_decision") {
     const opportunityId = typeof body.opportunityId === "string" ? body.opportunityId : "";
     const decision = body.decision;
-    if (!UUID.test(opportunityId) || !["confirm", "withdraw"].includes(decision)) {
+    if (!UUID.test(opportunityId) || !["confirm", "withdraw", "reopen"].includes(decision)) {
       return NextResponse.json({ error: "Invalid opportunity decision." }, { status: 400 });
     }
 
@@ -303,12 +303,18 @@ export async function PATCH(request: NextRequest) {
       }
       updateStatus = "owner_confirmed";
       allowedStatuses = ["draft_ready"];
-    } else {
+    } else if (decision === "withdraw") {
       if (!["exploring", "clarifying", "draft_ready", "owner_confirmed"].includes(opportunity.status)) {
         return NextResponse.json({ error: "This opportunity can no longer be withdrawn." }, { status: 409 });
       }
       updateStatus = "withdrawn";
       allowedStatuses = ["exploring", "clarifying", "draft_ready", "owner_confirmed"];
+    } else {
+      if (opportunity.status !== "withdrawn") {
+        return NextResponse.json({ error: "Only withdrawn opportunities can be reopened." }, { status: 409 });
+      }
+      updateStatus = "exploring";
+      allowedStatuses = ["withdrawn"];
     }
 
     const { data, error } = await admin.from("opportunity_drafts")
