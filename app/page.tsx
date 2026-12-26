@@ -86,7 +86,8 @@ type OpportunityDraft = {
   unknowns: string[];
 };
 
-type ProfileFieldEvidence = { field: string; sourceMessageId: string; excerpt: string; basis: string };\ntype PublicProfileDraft = {
+type ProfileFieldEvidence = { field: string; sourceMessageId: string; excerpt: string; basis: string };
+type PublicProfileDraft = {
   slug: string; display_name: string; headline: string; bio: string; location_label: string;
   experience_summary: string; experience_level: string; availability: string; skills: string[]; interests: string[]; languages: string[];
   services: string[]; products: string[]; work_preferences: string[];
