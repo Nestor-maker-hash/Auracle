@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePersistentConversations } from "@/lib/conversations/use-persistent-conversations";
 import type { FormEvent } from "react";
 import {
@@ -34,6 +34,7 @@ type OpportunityDraft = {
   compensation_status: string;
   location_mode: string;
   weekly_hours: number | null;
+  unknowns: string[];
 };
 
 function formatFactValue(value: unknown): string {
@@ -63,29 +64,42 @@ export default function Home() {
   } = usePersistentConversations();
   const recent = useMemo(() => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt), [conversations]);
 
-  useEffect(() => {
-    if (!showIntelligence || !authenticated) return;
-    let cancelled = false;
+  const loadIntelligence = useCallback(async () => {
+    if (!authenticated) return;
     setIntelligenceLoading(true);
     setIntelligenceError("");
-    fetch("/api/intelligence", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Unable to load private intelligence.");
-        return response.json() as Promise<{ facts?: IntelligenceFact[]; opportunities?: OpportunityDraft[] }>;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
-        setOpportunityDrafts(Array.isArray(data.opportunities) ? data.opportunities : []);
-      })
-      .catch(() => {
-        if (!cancelled) setIntelligenceError("Your private intelligence could not be loaded. Please try again.");
-      })
-      .finally(() => {
-        if (!cancelled) setIntelligenceLoading(false);
+    try {
+      const response = await fetch("/api/intelligence", { cache: "no-store" });
+      if (!response.ok) throw new Error("Unable to load private intelligence.");
+      const data = await response.json() as { facts?: IntelligenceFact[]; opportunities?: OpportunityDraft[] };
+      setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
+      setOpportunityDrafts(Array.isArray(data.opportunities) ? data.opportunities : []);
+    } catch {
+      setIntelligenceError("Your private intelligence could not be loaded. Please try again.");
+    } finally {
+      setIntelligenceLoading(false);
+    }
+  }, [authenticated]);
+
+  useEffect(() => {
+    if (showIntelligence) void loadIntelligence();
+  }, [showIntelligence, loadIntelligence]);
+
+  async function submitIntelligenceDecision(payload: Record<string, string>) {
+    setIntelligenceError("");
+    try {
+      const response = await fetch("/api/intelligence", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
-    return () => { cancelled = true; };
-  }, [showIntelligence, authenticated]);
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Unable to save your decision.");
+      await loadIntelligence();
+    } catch (error) {
+      setIntelligenceError(error instanceof Error ? error.message : "Unable to save your decision.");
+    }
+  }
 
   function handleStartConversation() {
     startConversation();
@@ -213,10 +227,19 @@ export default function Home() {
               {intelligenceFacts.length === 0 ? (
                 <div className="empty-facts"><UserRound size={19} /><strong>Your story starts in conversation.</strong><p>When useful details are proposed and saved, they will appear here for your review.</p></div>
               ) : intelligenceFacts.map((fact) => (
-                <div className="dashboard-row" key={fact.id}>
-                  <UserRound size={15} />
-                  <span>{readableLabel(fact.fact_key)}: {formatFactValue(fact.fact_value).slice(0, 100)}</span>
-                  <span className="row-count">{fact.status === "proposed" ? "Review" : readableLabel(fact.epistemic_status)}</span>
+                <div className="intelligence-record" key={fact.id}>
+                  <div className="dashboard-row">
+                    <UserRound size={15} />
+                    <span>{readableLabel(fact.fact_key)}: {formatFactValue(fact.fact_value).slice(0, 100)}</span>
+                    <span className="row-count">{fact.status === "proposed" ? "Proposed" : readableLabel(fact.status)}</span>
+                  </div>
+                  {fact.status === "proposed" && (
+                    <div className="record-actions">
+                      <button className="record-action" onClick={() => void submitIntelligenceDecision({ kind: "fact_decision", factId: fact.id, decision: "confirm" })}>Confirm</button>
+                      <button className="record-action muted" onClick={() => void submitIntelligenceDecision({ kind: "fact_decision", factId: fact.id, decision: "reject" })}>Reject</button>
+                    </div>
+                  )}
+                  {fact.status === "confirmed" && <div className="record-actions"><button className="record-action muted" onClick={() => void submitIntelligenceDecision({ kind: "fact_decision", factId: fact.id, decision: "withdraw" })}>Withdraw fact</button></div>}
                 </div>
               ))}
             </div>
@@ -225,10 +248,15 @@ export default function Home() {
               {opportunityDrafts.length === 0 ? (
                 <div className="empty-facts"><FileText size={19} /><strong>No saved opportunity drafts yet.</strong><p>As AURACLE structures a request or offer, its private draft will appear here.</p></div>
               ) : opportunityDrafts.map((opportunity) => (
-                <div className="dashboard-row" key={opportunity.id}>
-                  <FileText size={15} />
-                  <span>{opportunity.summary.slice(0, 100)}</span>
-                  <span className="row-count">{readableLabel(opportunity.status)}</span>
+                <div className="intelligence-record" key={opportunity.id}>
+                  <div className="dashboard-row">
+                    <FileText size={15} />
+                    <span>{opportunity.summary.slice(0, 130)}</span>
+                    <span className="row-count">{readableLabel(opportunity.status)}</span>
+                  </div>
+                  {opportunity.unknowns?.length > 0 && <p className="record-note">Still to clarify: {opportunity.unknowns.map(readableLabel).join(", ")}</p>}
+                  {opportunity.status === "draft_ready" && <div className="record-actions"><button className="record-action" onClick={() => void submitIntelligenceDecision({ kind: "opportunity_decision", opportunityId: opportunity.id, decision: "confirm" })}>Confirm draft</button></div>}
+                  {["exploring", "clarifying", "draft_ready", "owner_confirmed"].includes(opportunity.status) && <div className="record-actions"><button className="record-action muted" onClick={() => void submitIntelligenceDecision({ kind: "opportunity_decision", opportunityId: opportunity.id, decision: "withdraw" })}>Withdraw draft</button></div>}
                 </div>
               ))}
             </div>
@@ -238,7 +266,7 @@ export default function Home() {
               <div className="dashboard-row"><Compass size={17} /><span>Goals & interests</span><span className="row-count">—</span></div>
               <div className="dashboard-row"><FileText size={17} /><span>Needs & opportunities</span><span className="row-count">—</span></div>
             </div>
-            <div className="drawer-footnote"><ShieldCheck size={15} /><span>Private by default. Nothing here is published without your approval.</span></div>
+            <div className="drawer-footnote"><ShieldCheck size={15} /><span>Private by default. Confirming a draft does not publish it or contact anyone.</span></div>
           </aside>
         </div>
       )}
