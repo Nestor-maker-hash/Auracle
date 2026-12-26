@@ -193,3 +193,11 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
   .followup-chips { gap: 6px; }
   .followup-chips button { font-size: 9px; }
 }
+
+.intelligence-record { padding: 2px 0 9px; border-bottom: 1px solid #f0f1ee; }
+.intelligence-record .dashboard-row { border-bottom: 0; }
+.record-actions { display: flex; gap: 7px; padding: 2px 0 4px 25px; }
+.record-action { border: 1px solid #dce5d8; background: #f5f8f3; color: #496345; border-radius: 6px; padding: 5px 9px; font-size: 10px; cursor: pointer; }
+.record-action:hover { background: #edf3e9; }
+.record-action.muted { border-color: #e8eae5; background: #fff; color: #777f73; }
+.record-note { color: #8b9287; font-size: 10px; line-height: 1.5; margin: 4px 0 6px 25px; }
