@@ -17,7 +17,7 @@ type RouteContext = { params: Promise<{ conversationId: string }> };
 
 export async function GET(_request: NextRequest, context: RouteContext) {
   const { conversationId } = await context.params;
-  const { supabase, user } = await getAuthenticatedPerson();
+  const { supabase, user, personId } = await getAuthenticatedPerson();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
   const { data: conversation, error: conversationError } = await supabase
@@ -38,7 +38,39 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     .limit(500);
 
   if (error) return NextResponse.json({ error: "Unable to load messages." }, { status: 500 });
-  return NextResponse.json({ messages: data ?? [] });
+  const admin = createAdminClient();
+  const actionMatchIds = (data ?? []).flatMap((row) => {
+    const payload = row.action_payload as { discoveryMatches?: Array<{ id?: string }> } | null;
+    return Array.isArray(payload?.discoveryMatches)
+      ? payload.discoveryMatches.map((match) => match.id).filter((id): id is string => typeof id === "string")
+      : [];
+  });
+  const currentStatuses = new Map<string, string>();
+  if (personId && actionMatchIds.length) {
+    const { data: requests } = await admin.from("message_requests")
+      .select("match_result_id,status")
+      .eq("sender_person_id", personId)
+      .in("match_result_id", actionMatchIds);
+    for (const item of requests ?? []) currentStatuses.set(item.match_result_id, item.status);
+  }
+  const messages = (data ?? []).map((row) => {
+    const payload = row.action_payload as { discoveryMatches?: Array<Record<string, unknown>> } | null;
+    if (!payload?.discoveryMatches?.length) return row;
+    return {
+      ...row,
+      action_payload: {
+        ...payload,
+        discoveryMatches: payload.discoveryMatches.map((match) => {
+          const status = currentStatuses.get(String(match.id));
+          return {
+            ...match,
+            ...(status ? { contactStatus: status } : {}),
+          };
+        }),
+      },
+    };
+  });
+  return NextResponse.json({ messages });
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
