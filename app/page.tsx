@@ -37,6 +37,22 @@ type MessageRequest = {
   opportunity: { summary: string; intent_type: string } | null;
 };
 
+type InboxThread = {
+  id: string;
+  created_at: string;
+  last_message_at: string;
+  opportunity: { summary: string; intent_type: string } | null;
+  last_message: string;
+  last_message_is_mine: boolean;
+};
+
+type InboxChatMessage = {
+  id: string;
+  content: string;
+  created_at: string;
+  is_mine: boolean;
+};
+
 type DiscoveryResult = {
   id: string;
   label: string;
@@ -77,6 +93,7 @@ export default function Home() {
   const [signOutError, setSignOutError] = useState("");
   const [showIntelligence, setShowIntelligence] = useState(false);
   const [showDiscover, setShowDiscover] = useState(false);
+  const [showInbox, setShowInbox] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [intelligenceFacts, setIntelligenceFacts] = useState<IntelligenceFact[]>([]);
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
@@ -90,9 +107,15 @@ export default function Home() {
   const [messageRequestDraft, setMessageRequestDraft] = useState("");
   const [sendingRequest, setSendingRequest] = useState(false);
   const [sentRequestIds, setSentRequestIds] = useState<string[]>([]);
-  const [showRequests, setShowRequests] = useState(false);
   const [messageRequests, setMessageRequests] = useState<MessageRequest[]>([]);
+  const [inboxThreads, setInboxThreads] = useState<InboxThread[]>([]);
+  const [activeInboxThreadId, setActiveInboxThreadId] = useState("");
+  const [threadMessages, setThreadMessages] = useState<InboxChatMessage[]>([]);
+  const [chatDraft, setChatDraft] = useState("");
   const [requestsLoading, setRequestsLoading] = useState(false);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const [inboxError, setInboxError] = useState("");
   const {
     conversations, activeId, setActiveId, active, messages, authenticated,
     loading, sending, error: conversationError, startConversation, sendMessage: persistMessage,
@@ -200,37 +223,97 @@ export default function Home() {
     }
   }
 
-  async function loadMessageRequests() {
+  async function loadInbox() {
     setRequestsLoading(true);
-    setDiscoveryError("");
+    setInboxError("");
     try {
       const response = await fetch("/api/message-requests", { cache: "no-store" });
-      const data = await response.json() as { error?: string; requests?: MessageRequest[] };
-      if (!response.ok) throw new Error(data.error || "Unable to load message requests.");
+      const data = await response.json() as { error?: string; requests?: MessageRequest[]; threads?: InboxThread[] };
+      if (!response.ok) throw new Error(data.error || "Unable to load your inbox.");
       setMessageRequests(Array.isArray(data.requests) ? data.requests : []);
-      setShowRequests(true);
+      setInboxThreads(Array.isArray(data.threads) ? data.threads : []);
     } catch (error) {
-      setDiscoveryError(error instanceof Error ? error.message : "Unable to load message requests.");
+      setInboxError(error instanceof Error ? error.message : "Unable to load your inbox.");
     } finally {
       setRequestsLoading(false);
     }
   }
 
+  async function loadThreadMessages(threadId: string) {
+    setChatLoading(true);
+    setInboxError("");
+    try {
+      const response = await fetch(`/api/inbox/threads/${encodeURIComponent(threadId)}/messages`, { cache: "no-store" });
+      const data = await response.json() as { error?: string; messages?: InboxChatMessage[] };
+      if (!response.ok) throw new Error(data.error || "Unable to load this chat.");
+      setThreadMessages(Array.isArray(data.messages) ? data.messages : []);
+    } catch (error) {
+      setInboxError(error instanceof Error ? error.message : "Unable to load this chat.");
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
+  async function openInboxThread(threadId: string) {
+    setActiveInboxThreadId(threadId);
+    setThreadMessages([]);
+    await loadThreadMessages(threadId);
+  }
+
   async function respondToMessageRequest(requestId: string, decision: "accept" | "decline") {
-    setDiscoveryError("");
+    setInboxError("");
     try {
       const response = await fetch("/api/message-requests", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId, decision }),
       });
-      const data = await response.json() as { error?: string };
+      const data = await response.json() as { error?: string; threadId?: string };
       if (!response.ok) throw new Error(data.error || "Unable to respond to this request.");
-      await loadMessageRequests();
+      await loadInbox();
+      if (decision === "accept" && data.threadId) await openInboxThread(data.threadId);
     } catch (error) {
-      setDiscoveryError(error instanceof Error ? error.message : "Unable to respond to this request.");
+      setInboxError(error instanceof Error ? error.message : "Unable to respond to this request.");
     }
   }
+
+  async function sendInboxMessage(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const content = chatDraft.trim();
+    if (!content || !activeInboxThreadId || chatSending) return;
+    setChatSending(true);
+    setInboxError("");
+    try {
+      const response = await fetch(`/api/inbox/threads/${encodeURIComponent(activeInboxThreadId)}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      const data = await response.json() as { error?: string; message?: InboxChatMessage };
+      if (!response.ok || !data.message) throw new Error(data.error || "Unable to send your message.");
+      setThreadMessages((current) => [...current, data.message!]);
+      setChatDraft("");
+      await loadInbox();
+    } catch (error) {
+      setInboxError(error instanceof Error ? error.message : "Unable to send your message.");
+    } finally {
+      setChatSending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!showInbox || !activeInboxThreadId) return;
+    const interval = window.setInterval(() => {
+      void fetch(`/api/inbox/threads/${encodeURIComponent(activeInboxThreadId)}/messages`, { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const data = await response.json() as { messages?: InboxChatMessage[] };
+          setThreadMessages(Array.isArray(data.messages) ? data.messages : []);
+        })
+        .catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [showInbox, activeInboxThreadId]);
 
   async function sendMessageRequest(matchId: string) {
     setSendingRequest(true);
@@ -297,9 +380,10 @@ export default function Home() {
         <button className="new-chat" onClick={handleStartConversation}><Plus size={17} /><span>New conversation</span><span className="shortcut">＋ N</span></button>
         <div className="side-section">
           <p className="side-label">WORKSPACE</p>
-          <button className={`side-link ${!showDiscover ? "active" : ""}`} onClick={() => setShowDiscover(false)}><MessageCircle size={17} /><span>Ask AURACLE</span></button>
+          <button className={`side-link ${!showDiscover && !showInbox ? "active" : ""}`} onClick={() => { setShowDiscover(false); setShowInbox(false); }}><MessageCircle size={17} /><span>Ask AURACLE</span></button>
           <button className="side-link" onClick={() => { setIntelligenceLoading(true); setShowIntelligence(true); }}><Sparkles size={17} /><span>My intelligence</span></button>
-          <button className={`side-link ${showDiscover ? "active" : ""}`} onClick={() => { setShowDiscover(true); setShowIntelligence(false); }}><Compass size={17} /><span>Discover</span></button>
+          <button className={`side-link ${showInbox ? "active" : ""}`} onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}><Inbox size={17} /><span>Inbox</span></button>
+          <button className={`side-link ${showDiscover ? "active" : ""}`} onClick={() => { setShowDiscover(true); setShowInbox(false); setShowIntelligence(false); }}><Compass size={17} /><span>Discover</span></button>
         </div>
         <div className="side-section recent-section">
           <div className="side-label-row"><p className="side-label">RECENT</p><span className="recent-count">{conversations.length || ""}</span></div>
@@ -337,29 +421,70 @@ export default function Home() {
         </header>
 
         <div className={`conversation ${hasMessages ? "conversation-active" : ""}`}>
-          {showDiscover ? (
+          {showInbox ? (
+            <div className="inbox-panel">
+              <div className="inbox-heading">
+                <div><p className="eyebrow">PERSON-TO-PERSON</p><h1>Your inbox.</h1><p>Requests and private chats with people you've agreed to connect with.</p></div>
+                <button className="inbox-refresh" onClick={() => void loadInbox()} disabled={requestsLoading}><Inbox size={15} /> {requestsLoading ? "Refreshing…" : "Refresh"}</button>
+              </div>
+              {!authenticated ? <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to use your inbox.</strong><p>Your requests and private chats belong to your AURACLE account.</p></div></div> : (
+                <>
+                  {inboxError && <div className="discovery-notice" role="alert">{inboxError}</div>}
+                  {activeInboxThreadId ? (
+                    <section className="inbox-chat">
+                      <div className="inbox-chat-header">
+                        <button className="record-action muted" onClick={() => { setActiveInboxThreadId(""); setThreadMessages([]); }}>← Back to inbox</button>
+                        <div><strong>AURACLE member</strong><p>{inboxThreads.find((thread) => thread.id === activeInboxThreadId)?.opportunity?.summary ?? "Private conversation"}</p></div>
+                      </div>
+                      <div className="inbox-message-list">
+                        {chatLoading && threadMessages.length === 0 ? <div className="discovery-notice">Loading messages…</div> : threadMessages.map((message) => (
+                          <div className={`inbox-message-row ${message.is_mine ? "mine" : ""}`} key={message.id}>
+                            <div className="inbox-message-bubble">{message.content}<span>{new Date(message.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></div>
+                          </div>
+                        ))}
+                      </div>
+                      <form className="inbox-composer" onSubmit={sendInboxMessage}>
+                        <textarea value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} rows={2} maxLength={8000} placeholder="Write a message…" aria-label="Write a private message" />
+                        <button className="discovery-search" type="submit" disabled={!chatDraft.trim() || chatSending}>{chatSending ? "Sending…" : "Send message"} <ArrowUp size={14} /></button>
+                      </form>
+                    </section>
+                  ) : (
+                    <>
+                      <section className="inbox-section">
+                        <div className="section-heading"><h3>Requests</h3><span>{messageRequests.length}</span></div>
+                        {messageRequests.length === 0 ? <div className="discovery-notice">No message requests yet. When someone contacts you through Discovery, their request will appear here.</div> : messageRequests.map((item) => (
+                          <article className="inbox-request-card" key={item.id}>
+                            <div className="match-topline"><div><strong>{item.direction === "incoming" ? "Incoming request" : "Request sent"}</strong><p>{item.opportunity?.summary ?? "AURACLE opportunity"}</p></div><span className="row-count">{readableLabel(item.status)}</span></div>
+                            <p className="request-message">{item.message}</p>
+                            {item.direction === "incoming" && item.status === "pending" && <div className="match-actions"><button className="record-action muted" onClick={() => void respondToMessageRequest(item.id, "decline")}>Decline</button><button className="record-action" onClick={() => void respondToMessageRequest(item.id, "accept")}>Accept and open chat</button></div>}
+                            {item.direction === "incoming" && item.status === "accepted" && <p className="discovery-note">This request was accepted. The private chat is in Chats below.</p>}
+                          </article>
+                        ))}
+                      </section>
+                      <section className="inbox-section">
+                        <div className="section-heading"><h3>Chats</h3><span>{inboxThreads.length}</span></div>
+                        {inboxThreads.length === 0 ? <div className="discovery-notice">Accepted requests will become private chats here. You can start messaging after accepting a request.</div> : inboxThreads.map((thread) => (
+                          <button className="inbox-thread-card" key={thread.id} onClick={() => void openInboxThread(thread.id)}>
+                            <span className="inbox-thread-avatar"><MessageCircle size={16} /></span>
+                            <span className="inbox-thread-copy"><strong>AURACLE member</strong><small>{thread.opportunity?.summary ?? "Private conversation"}</small><span>{thread.last_message_is_mine ? "You: " : ""}{thread.last_message || "Start the conversation"}</span></span>
+                            <time>{new Date(thread.last_message_at).toLocaleDateString()}</time>
+                          </button>
+                        ))}
+                      </section>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          ) : showDiscover ? (
             <div className="discovery-panel">
               <div className="discovery-heading">
                 <p className="eyebrow">AURACLE DISCOVERY</p>
                 <h1>Find the right people.</h1>
                 <p>Search uses only facts people have confirmed and explicitly made discoverable for opportunity matching.</p>
-                <button className="request-inbox-button" onClick={() => showRequests ? setShowRequests(false) : void loadMessageRequests()}><Inbox size={15} /> {showRequests ? "Back to discovery" : requestsLoading ? "Loading requests…" : "Message requests"}</button>
               </div>
               {!authenticated ? <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to discover matches.</strong><p>Discovery is tied to your private AURACLE account.</p></div></div> : (
                 <>
-                  {showRequests ? (
-                    <div className="discovery-results">
-                      <div className="section-heading"><h3>Message requests</h3><span>{messageRequests.length}</span></div>
-                      {messageRequests.length === 0 ? <div className="discovery-notice">You have no incoming or outgoing message requests yet.</div> : messageRequests.map((item) => (
-                        <article className="match-card" key={item.id}>
-                          <div className="match-topline"><div><strong>{item.direction === "incoming" ? "Incoming request" : "Outgoing request"}</strong><p>{item.opportunity?.summary ?? "AURACLE opportunity"}</p></div><span className="row-count">{readableLabel(item.status)}</span></div>
-                          <p className="request-message">{item.message}</p>
-                          {item.direction === "incoming" && item.status === "pending" && <div className="match-actions"><button className="record-action muted" onClick={() => void respondToMessageRequest(item.id, "decline")}>Decline</button><button className="record-action" onClick={() => void respondToMessageRequest(item.id, "accept")}>Accept request</button></div>}
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <>
                   <label className="discovery-label" htmlFor="discovery-opportunity">Choose an opportunity</label>
                   <select id="discovery-opportunity" className="discovery-select" value={discoveryOpportunityId} onChange={(event) => { setDiscoveryOpportunityId(event.target.value); setDiscoveryResults([]); }}>
                     <option value="">Select an opportunity</option>
@@ -401,8 +526,6 @@ export default function Home() {
                       ))}
                     </div>
                   )}
-                    </>
-                  )}
                 </>
               )}
             </div>
@@ -442,7 +565,7 @@ export default function Home() {
           )}
         </div>
 
-        {!showDiscover && <div className="composer-wrap">
+        {!showDiscover && !showInbox && <div className="composer-wrap">
           <form className="composer" onSubmit={sendMessage}>
             <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder="Tell AURACLE what you're looking for..." rows={2} aria-label="Message AURACLE" />
             <div className="composer-bottom">
