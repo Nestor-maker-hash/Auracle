@@ -353,3 +353,18 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .chat-profile-action-copy strong { display:block; color:#3d513d; font-size:11px; }
 .chat-profile-action-copy p { margin:5px 0 0; color:#788275; font-size:10px; line-height:1.55; }
 .chat-review-profile { display:inline-flex; align-items:center; gap:6px; }
+
+
+.profile-evidence-panel {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  margin: 12px 0 16px;
+  border: 1px solid #d8e8df;
+  border-radius: 10px;
+  background: #f8fcf9;
+}
+.profile-evidence-panel > strong { font-size: 13px; }
+.profile-evidence-item { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid #e4eee8; }
+.profile-evidence-item span { color: #28734e; font-size: 11px; font-weight: 700; text-transform: capitalize; }
+.profile-evidence-item q { color: #46534b; font-size: 12px; line-height: 1.5; }
