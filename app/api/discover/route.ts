@@ -218,14 +218,25 @@ export async function POST(request: NextRequest) {
     : { data: [], error: null };
   if (resultError) return NextResponse.json({ error: "Unable to save match results." }, { status: 500 });
 
-  const exposures = (savedResults ?? []).map((result) => ({
-    run_id: run.id,
-    match_result_id: result.id,
-    opportunity_id: opportunityId,
-    requester_person_id: personId,
-    candidate_person_id: result.candidate_person_id,
-    exposure_type: "shown",
-  }));
+  const shownCandidateIds = (savedResults ?? []).map((result) => result.candidate_person_id);
+  const { data: priorShown } = shownCandidateIds.length ? await admin.from("opportunity_match_exposures")
+    .select("candidate_person_id")
+    .eq("requester_person_id", personId)
+    .eq("opportunity_id", opportunityId)
+    .eq("exposure_type", "shown")
+    .in("candidate_person_id", shownCandidateIds)
+    .gte("exposed_at", since) : { data: [] };
+  const alreadyShown = new Set((priorShown ?? []).map((item) => item.candidate_person_id));
+  const exposures = (savedResults ?? [])
+    .filter((result) => !alreadyShown.has(result.candidate_person_id))
+    .map((result) => ({
+      run_id: run.id,
+      match_result_id: result.id,
+      opportunity_id: opportunityId,
+      requester_person_id: personId,
+      candidate_person_id: result.candidate_person_id,
+      exposure_type: "shown",
+    }));
   if (exposures.length) {
     const { error: exposureError } = await admin.from("opportunity_match_exposures").insert(exposures);
     if (exposureError) return NextResponse.json({ error: "Matches were found but exposure accounting failed." }, { status: 500 });
