@@ -504,7 +504,7 @@ export default function Home() {
           {showInbox ? (
             <div className="inbox-panel">
               <div className="inbox-heading">
-                <div><p className="eyebrow">PERSON-TO-PERSON</p><h1>Your inbox.</h1><p>Requests and private chats with people you've agreed to connect with.</p></div>
+                <div><p className="eyebrow">PERSON-TO-PERSON</p><h1>Your inbox.</h1><p>Requests and private chats with people you&apos;ve agreed to connect with.</p></div>
                 <button className="inbox-refresh" onClick={() => void loadInbox()} disabled={requestsLoading}><Inbox size={15} /> {requestsLoading ? "Refreshing…" : "Refresh"}</button>
               </div>
               {!authenticated ? <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to use your inbox.</strong><p>Your requests and private chats belong to your AURACLE account.</p></div></div> : (
