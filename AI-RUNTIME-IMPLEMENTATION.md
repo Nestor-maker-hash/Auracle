@@ -1,7 +1,7 @@
 # AURACLE AI Runtime — Implementation Baseline
 
 **Version:** 0.1.0  
-**Status:** Runtime foundation committed; provider and domain tools not yet connected  
+**Status:** Persistent authenticated conversation storage connected; provider and domain tools not yet connected  
 **Related:** [AI-CONSTITUTION.md](AI-CONSTITUTION.md), [AI-TOOL-CONTRACTS.md](AI-TOOL-CONTRACTS.md), [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## What exists in code
@@ -19,7 +19,7 @@
 - Supabase SSR browser/server clients, cookie refresh proxy, email/password auth actions, and an email-confirmation callback are now present in the repository. They require project URL and publishable key environment variables.
 - A person-account resolver and authenticated conversation/message API routes are present. They expect the identity/conversation schema in `docs/IDENTITY-CONVERSATION-DATA-MODEL.md` to be generated as a migration and applied. Until that migration is applied, these endpoints return an explicit identity-not-provisioned response.
 - The schema draft has not been applied to a Supabase project and has not yet been security-tested against live accounts.
-- The chat UI still uses browser-local history and has not yet been switched to the persistent API.
+- The chat UI now loads conversation lists and message history from the authenticated persistent API. New conversations are created on first message; messages are stored under the authenticated person's identity; conversation deletion is owner-scoped and cascades to messages. No browser-local conversation fallback is used.
 - No business-domain tools are registered.
 - No model provider or streaming transport is connected. The orchestrator must only be called by a server layer that supplies trusted history; do not pass browser-authored assistant/tool history.
 - The existing browser conversation history remains local-only.
@@ -27,13 +27,12 @@
 
 ## Next implementation sequence
 
-1. Generate and apply the identity/conversation migration, then test RLS with two separate accounts.
-2. Switch the chat UI from localStorage to the authenticated persistent conversation API.
-3. Choose and configure the first model provider behind the adapter.
-4. Add the first read-only tools: governed catalogue lookup and seller supply search.
-5. Add structured clarification/request drafts.
-6. Add UI streaming and render tool results as typed conversation parts.
-7. Add approval-gated tools only after approval binding, audit, and idempotency are tested.
+1. Test identity creation and cross-account RLS isolation with two separate authenticated accounts.
+2. Choose and configure the first model provider behind the adapter.
+3. Add the first read-only tools: governed catalogue lookup and seller supply search.
+4. Add structured clarification/request drafts.
+5. Add UI streaming and render tool results as typed conversation parts.
+6. Add approval-gated tools only after approval binding, audit, and idempotency are tested.
 
 ## Safety requirements before exposing an API route
 
