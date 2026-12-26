@@ -16,7 +16,7 @@ function toMessage(row: StoredMessage): ConversationMessage {
 }
 
 function titleFrom(text: string) {
-  const clean = text.replace(/\s+/g, " ").trim();
+  const clean = text.replace(/\\s+/g, " ").trim();
   return clean.length > 42 ? clean.slice(0, 39) + "…" : clean || "New conversation";
 }
 
@@ -29,10 +29,10 @@ export function usePersistentConversations() {
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const response = await fetch("/api/conversations", { cache: "no-store" });
+      setLoading(true);
+      setError("");
       if (response.status === 401) {
         setAuthenticated(false);
         setConversations([]);
