@@ -1,0 +1,147 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string };
+type StoredConversation = { id: string; title: string; created_at: string; updated_at: string };
+export type ConversationMessage = { id: string; role: "assistant" | "user"; text: string; createdAt: number };
+export type Conversation = { id: string; title: string; messages: ConversationMessage[]; updatedAt: number };
+
+function toConversation(row: StoredConversation): Conversation {
+  return { id: row.id, title: row.title, messages: [], updatedAt: new Date(row.updated_at).getTime() };
+}
+
+function toMessage(row: StoredMessage): ConversationMessage {
+  return { id: row.id, role: row.role, text: row.content, createdAt: new Date(row.created_at).getTime() };
+}
+
+function titleFrom(text: string) {
+  const clean = text.replace(/\\s+/g, " ").trim();
+  return clean.length > 42 ? clean.slice(0, 39) + "…" : clean || "New conversation";
+}
+
+export function usePersistentConversations() {
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ConversationMessage[]>>({});
+  const [authenticated, setAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/conversations", { cache: "no-store" });
+      if (response.status === 401) {
+        setAuthenticated(false);
+        setConversations([]);
+        setActiveId("");
+        setLoading(false);
+        return;
+      }
+      if (!response.ok) throw new Error("Unable to load your conversations. Please refresh and try again.");
+      const payload = await response.json() as { conversations: StoredConversation[] };
+      const rows = payload.conversations.map(toConversation);
+      setAuthenticated(true);
+      setConversations(rows);
+      setActiveId((current) => current && rows.some((row) => row.id === current) ? current : rows[0]?.id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load conversations.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!authenticated || !activeId || messagesByConversation[activeId]) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(`/api/conversations/${encodeURIComponent(activeId)}/messages`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Unable to load this conversation.");
+        const payload = await response.json() as { messages: StoredMessage[] };
+        if (!cancelled) setMessagesByConversation((current) => ({ ...current, [activeId]: payload.messages.map(toMessage) }));
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load messages.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeId, authenticated, messagesByConversation]);
+
+  const active = conversations.find((item) => item.id === activeId);
+  const messages = activeId ? messagesByConversation[activeId] ?? [] : [];
+
+  const startConversation = useCallback(() => {
+    setActiveId("");
+    setError("");
+  }, []);
+
+  const sendMessage = useCallback(async (content: string) => {
+    if (!authenticated) {
+      setError("Sign in to save conversations to your AURACLE account.");
+      return false;
+    }
+    setError("");
+    try {
+      let conversationId = activeId;
+      if (!conversationId) {
+        const createResponse = await fetch("/api/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: titleFrom(content) }),
+        });
+        if (!createResponse.ok) throw new Error("Unable to create a conversation. Please try again.");
+        const payload = await createResponse.json() as { conversation: StoredConversation };
+        conversationId = payload.conversation.id;
+        const newConversation = toConversation(payload.conversation);
+        setConversations((current) => [newConversation, ...current.filter((item) => item.id !== newConversation.id)]);
+        setActiveId(conversationId);
+      }
+
+      const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error ?? "Unable to save your message.");
+      }
+      const payload = await response.json() as { message: StoredMessage };
+      const saved = toMessage(payload.message);
+      setMessagesByConversation((current) => ({ ...current, [conversationId]: [...(current[conversationId] ?? []), saved] }));
+      setConversations((current) => current.map((item) => item.id === conversationId
+        ? { ...item, title: item.title === "New conversation" ? titleFrom(content) : item.title, updatedAt: Date.now() }
+        : item));
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to save your message.");
+      return false;
+    }
+  }, [activeId, authenticated]);
+
+  const deleteConversation = useCallback(async (id: string) => {
+    setError("");
+    try {
+      const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Unable to delete this conversation.");
+      setConversations((current) => {
+        const remaining = current.filter((item) => item.id !== id);
+        if (activeId === id) setActiveId(remaining[0]?.id ?? "");
+        return remaining;
+      });
+      setMessagesByConversation((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to delete conversation.");
+    }
+  }, [activeId]);
+
+  return { conversations, activeId, setActiveId, active, messages, authenticated, loading, error, startConversation, sendMessage, deleteConversation, refresh };
+}
