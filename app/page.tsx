@@ -71,6 +71,7 @@ type DiscoveryResult = {
   adjustedScore: number;
   reasons: string[];
   unknowns: string[];
+  contactStatus?: "not_contacted" | "pending" | "accepted" | "declined" | string;
 };
 
 type OpportunityDraft = {
@@ -117,6 +118,10 @@ export default function Home() {
   const [messageRequestDraft, setMessageRequestDraft] = useState("");
   const [sendingRequest, setSendingRequest] = useState(false);
   const [sentRequestIds, setSentRequestIds] = useState<string[]>([]);
+  const [chatActionMatch, setChatActionMatch] = useState("");
+  const [chatActionDraft, setChatActionDraft] = useState("");
+  const [chatActionSending, setChatActionSending] = useState(false);
+  const [chatActionSentIds, setChatActionSentIds] = useState<string[]>([]);
   const [messageRequests, setMessageRequests] = useState<MessageRequest[]>([]);
   const [inboxThreads, setInboxThreads] = useState<InboxThread[]>([]);
   const [activeInboxThreadId, setActiveInboxThreadId] = useState("");
@@ -414,6 +419,29 @@ export default function Home() {
     }
   }
 
+  async function sendChatMatchRequest(matchId: string) {
+    const message = chatActionDraft.trim();
+    if (!message || chatActionSending) return;
+    setChatActionSending(true);
+    setInboxError("");
+    try {
+      const response = await fetch("/api/message-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matchResultId: matchId, message }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Unable to send message request.");
+      setChatActionSentIds((current) => [...current, matchId]);
+      setChatActionMatch("");
+      setChatActionDraft("");
+    } catch (error) {
+      setInboxError(error instanceof Error ? error.message : "Unable to send message request.");
+    } finally {
+      setChatActionSending(false);
+    }
+  }
+
   async function handleSignOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -649,7 +677,45 @@ export default function Home() {
               {messages.map((message) => (
                 <div className={`message-row ${message.role}`} key={message.id}>
                   {message.role === "assistant" && <div className="message-avatar"><Sparkles size={14} /></div>}
-                  <div className="message-bubble">{message.text}<span className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></div>
+                  <div className="message-bubble">
+                    {message.text}
+                    <span className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    {message.role === "assistant" && message.discoveryMatches && message.discoveryMatches.length > 0 && (
+                      <div className="chat-discovery-actions">
+                        <div className="chat-discovery-heading"><strong>Matches found</strong><span>{message.discoveryMatches.length} potential {message.discoveryMatches.length === 1 ? "match" : "matches"}</span></div>
+                        {message.discoveryMatches.map((match, index) => (
+                          <div className="chat-match-action-card" key={match.id}>
+                            <div className="chat-match-action-top"><strong>Potential match {index + 1}</strong><span>{match.adjustedScore}% fit</span></div>
+                            {match.reasons.length > 0 && <ul>{match.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+                            {match.unknowns.length > 0 && <p className="chat-match-unknowns">To confirm: {match.unknowns.join(" · ")}</p>}
+                            {match.contactStatus === "accepted" ? (
+                              <button className="record-action" onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}>Open Inbox to continue chat <ArrowUpRight size={14} /></button>
+                            ) : match.contactStatus === "pending" ? (
+                              <p className="chat-match-status">Message request already pending · check Inbox.</p>
+                            ) : match.contactStatus === "declined" ? (
+                              <p className="chat-match-status">A previous request was declined. AURACLE will not automatically resend it.</p>
+                            ) : chatActionSentIds.includes(match.id) ? (
+                              <p className="chat-match-status">Message request sent · check Inbox for updates.</p>
+                            ) : chatActionMatch === match.id ? (
+                              <div className="chat-match-request-editor">
+                                <label htmlFor={`chat-request-${match.id}`}>Review your message request</label>
+                                <textarea id={`chat-request-${match.id}`} value={chatActionDraft} onChange={(event) => setChatActionDraft(event.target.value)} rows={3} maxLength={4000} />
+                                <div className="match-actions">
+                                  <button className="record-action muted" onClick={() => setChatActionMatch("")}>Cancel</button>
+                                  <button className="record-action" onClick={() => void sendChatMatchRequest(match.id)} disabled={chatActionSending || !chatActionDraft.trim()}>{chatActionSending ? "Sending…" : "Confirm and send request"}</button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button className="record-action chat-send-request" onClick={() => {
+                                setChatActionMatch(match.id);
+                                setChatActionDraft("Hello, I'd like to connect with you on AURACLE. I would like to discuss the opportunity I mentioned. Would you be open to chatting?");
+                              }}>Send message request <ArrowUpRight size={14} /></button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
               {sending && <div className="message-row assistant"><div className="message-avatar"><Sparkles size={14} /></div><div className="message-bubble">AURACLE is thinking…</div></div>}
