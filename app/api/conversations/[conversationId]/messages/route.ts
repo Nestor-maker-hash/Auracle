@@ -7,6 +7,7 @@ import { runAssistantTurn } from "@/lib/ai/orchestrator";
 import { AIToolRegistry } from "@/lib/ai/tool-registry";
 import { AI_CONSTITUTION_VERSION } from "@/lib/ai/policy";
 import type { AIMessage } from "@/lib/ai/types";
+import { extractOpportunityDraft } from "@/lib/intelligence/extract-opportunity";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -140,14 +141,55 @@ export async function POST(request: NextRequest, context: RouteContext) {
   try {
     // The owner check above is mandatory before using the privileged client.
     const admin = createAdminClient();
-    const { data: assistantMessage, error: assistantInsertError } = await admin
-      .from("conversation_messages")
-      .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
-      .select("id,role,content,created_at")
-      .single();
+    const userStatements = [
+      ...trustedHistory.filter((item) => item.role === "user").map((item) => item.content),
+      content,
+    ];
 
+    const [extractedDraft, assistantInsert] = await Promise.all([
+      extractOpportunityDraft(userStatements).catch(() => null),
+      admin.from("conversation_messages")
+        .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
+        .select("id,role,content,created_at")
+        .single(),
+    ]);
+
+    const { data: assistantMessage, error: assistantInsertError } = assistantInsert;
     if (assistantInsertError || !assistantMessage) {
       return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
+    }
+
+    if (extractedDraft) {
+      const { data: existingDraft } = await admin.from("opportunity_drafts")
+        .select("id")
+        .eq("person_id", personId)
+        .eq("conversation_id", conversationId)
+        .eq("intent_type", extractedDraft.intentType)
+        .in("status", ["exploring", "clarifying", "draft_ready"])
+        .limit(1)
+        .maybeSingle();
+
+      const draftRecord = {
+        person_id: personId,
+        conversation_id: conversationId,
+        intent_type: extractedDraft.intentType,
+        domain: extractedDraft.domain,
+        relationship_type: extractedDraft.relationshipType,
+        summary: extractedDraft.summary,
+        requirements: extractedDraft.requirements,
+        unknowns: extractedDraft.unknowns,
+        status: extractedDraft.status,
+        compensation_status: extractedDraft.compensationStatus,
+        location_mode: extractedDraft.locationMode,
+        weekly_hours: extractedDraft.weeklyHours,
+        duration_text: extractedDraft.durationText,
+      };
+
+      if (existingDraft) {
+        await admin.from("opportunity_drafts").update(draftRecord).eq("id", existingDraft.id);
+      } else {
+        await admin.from("opportunity_drafts").insert(draftRecord);
+      }
     }
 
     await admin
