@@ -233,3 +233,12 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
   .discovery-panel { padding-top: 12px; }
   .match-card { padding: 13px; }
 }
+
+
+.discovery-heading { position: relative; padding-right: 150px; }
+.request-inbox-button { position: absolute; right: 0; top: 2px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #e0e7dc; border-radius: 7px; padding: 8px 10px; background: #fff; color: #52644e; font-size: 10px; cursor: pointer; }
+.request-message { margin: 12px 0; padding: 10px 12px; border-radius: 7px; background: #f8faf7; color: #626c5e; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
+@media (max-width: 640px) {
+  .discovery-heading { padding-right: 0; }
+  .request-inbox-button { position: static; margin-top: 8px; }
+}
