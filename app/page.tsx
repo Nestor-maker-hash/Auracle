@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { usePersistentConversations } from "@/lib/conversations/use-persistent-conversations";
 import type { FormEvent } from "react";
 import {
   ArrowUp, ArrowUpRight, AudioLines, BriefcaseBusiness, Check, ChevronDown,
   Compass, FileText, Globe2, Inbox, Menu, MessageCircle, Plus,
-  ShieldCheck, Sparkles, UserRound, X, Trash2,
+  ShieldCheck, Sparkles, UserRound, X, Trash2, LogOut,
 } from "lucide-react";
 
 const suggestions = [
@@ -69,7 +71,10 @@ function readableLabel(value: string): string {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [draft, setDraft] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const [showIntelligence, setShowIntelligence] = useState(false);
   const [showDiscover, setShowDiscover] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -248,6 +253,22 @@ export default function Home() {
     }
   }
 
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      router.replace("/login?message=You%20have%20been%20signed%20out.");
+      router.refresh();
+    } catch {
+      setSignOutError("Unable to sign out. Please try again.");
+      setSigningOut(false);
+    }
+  }
+
   function handleStartConversation() {
     startConversation();
     setDraft("");
@@ -308,6 +329,8 @@ export default function Home() {
           <div className="topbar-actions">
             {!authenticated && !loading && !conversationError && <a className="intelligence-trigger" href="/login">Sign in / Create account</a>}
             {authenticated && <span className="local-save"><Check size={13} /> Saved to your account</span>}
+            {authenticated && <button className="intelligence-trigger" onClick={() => void handleSignOut()} disabled={signingOut} aria-label="Sign out"><LogOut size={15} /><span>{signingOut ? "Signing out…" : "Sign out"}</span></button>}
+            {signOutError && <span className="discovery-note" role="alert">{signOutError}</span> }
             <button className="intelligence-trigger" onClick={() => setShowIntelligence(true)}><Sparkles size={15} /><span>My intelligence</span></button>
             <button className="avatar top-avatar" aria-label="Open personal intelligence" onClick={() => setShowIntelligence(true)}>A</button>
           </div>
