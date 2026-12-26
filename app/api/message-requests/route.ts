@@ -75,15 +75,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Confirm the opportunity before sending a message request." }, { status: 409 });
   }
 
-  const { data: consent } = await admin.from("person_fact_records")
-     .select("id,expires_at")
+  const { data: consentFacts } = await admin.from("person_fact_records")
+    .select("id,expires_at")
     .eq("person_id", match.candidate_person_id)
     .eq("discoverable", true)
     .eq("status", "confirmed")
     .eq("purpose", "opportunity_matching")
-    .limit(1)
-    .maybeSingle();
-  if (!consent || (consent.expires_at && new Date(consent.expires_at).getTime() <= Date.now())) {
+    .limit(50);
+  const hasCurrentConsent = (consentFacts ?? []).some((fact) =>
+    !fact.expires_at || new Date(fact.expires_at).getTime() > Date.now()
+  );
+  if (!hasCurrentConsent) {
     return NextResponse.json({ error: "This member is no longer available for discovery." }, { status: 409 });
   }
 
