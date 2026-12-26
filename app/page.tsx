@@ -124,7 +124,7 @@ export default function Home() {
   const [intelligenceFacts, setIntelligenceFacts] = useState<IntelligenceFact[]>([]);
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
   const [publicProfile, setPublicProfile] = useState<PublicProfileDraft>(emptyPublicProfile);
-  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState(false);
@@ -207,7 +207,6 @@ export default function Home() {
   useEffect(() => {
     if (!showIntelligence || !authenticated) return;
     let cancelled = false;
-    setProfileLoading(true);
     fetch("/api/profile", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to load your public profile.");
