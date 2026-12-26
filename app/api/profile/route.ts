@@ -93,7 +93,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Add a display name before publishing your profile." }, { status: 400 });
   }
   row.is_published = isPublished;
-  row.allow_matching = isPublished && allowMatching;
+  row.allow_matching = allowMatching;
   row.published_at = isPublished ? existing?.published_at ?? new Date().toISOString() : null;
 
   const { data, error } = await admin.from("person_public_profiles").upsert(row, { onConflict: "person_id" })
