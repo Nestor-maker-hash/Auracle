@@ -13,6 +13,12 @@ type FactRow = {
   observed_at: string;
   expires_at: string | null;
 };
+type PublicProfileRow = {
+  person_id: string;
+  skills: string[]; interests: string[]; languages: string[];
+  services: string[]; products: string[]; work_preferences: string[];
+  experience_level: string; experience_summary: string; availability: string; bio: string;
+};
 
 function textValue(value: unknown): string {
   if (typeof value === "string") return value;
@@ -59,24 +65,52 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const { data: facts, error: factsError } = await admin.from("person_fact_records")
-    .select("person_id,fact_key,fact_value,observed_at,expires_at")
-    .eq("discoverable", true)
-    .eq("status", "confirmed")
-    .eq("purpose", "opportunity_matching")
-    .neq("person_id", personId)
-    .in("epistemic_status", ["user_confirmed", "independently_verified"])
-    .order("observed_at", { ascending: false })
-    .limit(3000);
-  if (factsError) return NextResponse.json({ error: "Unable to search eligible person intelligence." }, { status: 500 });
+  const [factsResult, profilesResult] = await Promise.all([
+    admin.from("person_fact_records")
+      .select("person_id,fact_key,fact_value,observed_at,expires_at")
+      .eq("discoverable", true)
+      .eq("status", "confirmed")
+      .eq("purpose", "opportunity_matching")
+      .neq("person_id", personId)
+      .in("epistemic_status", ["user_confirmed", "independently_verified"])
+      .order("observed_at", { ascending: false })
+      .limit(3000),
+    admin.from("person_public_profiles")
+      .select("person_id,skills,interests,languages,services,products,work_preferences,experience_level,experience_summary,availability,bio")
+      .eq("is_published", true)
+      .eq("allow_matching", true)
+      .neq("person_id", personId)
+      .limit(3000),
+  ]);
+  if (factsResult.error || profilesResult.error) {
+    return NextResponse.json({ error: "Unable to search eligible person intelligence." }, { status: 500 });
+  }
 
   const now = Date.now();
   const grouped = new Map<string, Map<string, string>>();
-  for (const row of (facts ?? []) as FactRow[]) {
+  for (const row of (factsResult.data ?? []) as FactRow[]) {
     if (row.expires_at && new Date(row.expires_at).getTime() <= now) continue;
     if (!grouped.has(row.person_id)) grouped.set(row.person_id, new Map());
     const candidateFacts = grouped.get(row.person_id)!;
     if (!candidateFacts.has(row.fact_key)) candidateFacts.set(row.fact_key, textValue(row.fact_value).slice(0, 2000));
+  }
+
+  // Public profile details are usable only when the owner has published the profile
+  // AND separately opted into AURACLE matching. Confirmed private intelligence wins.
+  for (const profile of (profilesResult.data ?? []) as PublicProfileRow[]) {
+    if (!grouped.has(profile.person_id)) grouped.set(profile.person_id, new Map());
+    const candidateFacts = grouped.get(profile.person_id)!;
+    const profileValues: Record<string, unknown> = {
+      skills: profile.skills, interests: profile.interests, languages: profile.languages,
+      services_offered: profile.services, product_categories: profile.products,
+      work_preferences: profile.work_preferences, experience_level: profile.experience_level,
+      availability: profile.availability, professional_summary: profile.experience_summary || profile.bio,
+    };
+    for (const [key, value] of Object.entries(profileValues)) {
+      if (!candidateFacts.has(key) && textValue(value).trim()) {
+        candidateFacts.set(key, textValue(value).slice(0, 2000));
+      }
+    }
   }
 
   const requirements = opportunity.requirements && typeof opportunity.requirements === "object"
