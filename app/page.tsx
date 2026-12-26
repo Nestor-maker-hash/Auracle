@@ -306,12 +306,14 @@ export default function Home() {
                               <textarea id={`request-${match.id}`} value={messageRequestDraft} onChange={(event) => setMessageRequestDraft(event.target.value)} rows={4} maxLength={4000} />
                               <div className="match-actions"><button className="record-action muted" onClick={() => setActiveMessageMatch("")}>Cancel</button><button className="discovery-search" onClick={() => void sendMessageRequest(match.id)} disabled={sendingRequest || !messageRequestDraft.trim()}>{sendingRequest ? "Sending…" : "Send message request"}</button></div>
                             </div>
+                          ) : opportunityDrafts.find((item) => item.id === discoveryOpportunityId)?.status !== "owner_confirmed" ? (
+                            <p className="discovery-note">Confirm this opportunity in My intelligence before sending a message request.</p>
                           ) : (
                             <button className="discovery-search" onClick={() => {
                               setActiveMessageMatch(match.id);
                               const opportunity = opportunityDrafts.find((item) => item.id === discoveryOpportunityId);
                               setMessageRequestDraft(opportunity ? `Hello, I found your AURACLE profile while looking for someone who may fit this opportunity: ${opportunity.summary} Would you be open to discussing it? You can ask questions before deciding.` : "Hello, I found your AURACLE profile while looking for a potential match. Would you be open to discussing an opportunity?");
-                            }}>Draft message request</button>
+                            }}>Send message request</button>
                           )}
                         </article>
                       ))}
