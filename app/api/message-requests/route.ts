@@ -138,6 +138,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unable to send this message request." }, { status: 500 });
   }
 
+  const { data: ownerConversations } = await admin.from("conversations")
+    .select("id").eq("person_id", personId).limit(100);
+  const conversationIds = (ownerConversations ?? []).map((item) => item.id);
+  if (conversationIds.length) {
+    const { data: actionMessages } = await admin.from("conversation_messages")
+      .select("id,action_payload")
+      .eq("role", "assistant")
+      .in("conversation_id", conversationIds)
+      .not("action_payload", "is", null)
+      .limit(500);
+    for (const actionMessage of actionMessages ?? []) {
+      const payload = actionMessage.action_payload as { discoveryMatches?: Array<Record<string, unknown>> };
+      if (!Array.isArray(payload.discoveryMatches) || !payload.discoveryMatches.some((item) => item.id === matchResultId)) continue;
+      const updatedPayload = {
+        ...payload,
+        discoveryMatches: payload.discoveryMatches.map((item) =>
+          item.id === matchResultId ? { ...item, contactStatus: "pending" } : item
+        ),
+      };
+      await admin.from("conversation_messages").update({ action_payload: updatedPayload }).eq("id", actionMessage.id);
+    }
+  }
+
   const { error: exposureError } = await admin.from("opportunity_match_exposures").insert({
     run_id: run.id,
     match_result_id: matchResultId,
