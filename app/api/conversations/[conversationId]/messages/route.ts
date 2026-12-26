@@ -155,17 +155,33 @@ export async function POST(request: NextRequest, context: RouteContext) {
       type: "object",
       additionalProperties: false,
       properties: {
-        opportunityId: { type: "string", description: "The ID of the user's active opportunity from the private opportunity context." }
+        opportunityId: { type: "string", description: "Optional ID of the active confirmed opportunity. Omit when the user clearly refers to their only active confirmed person-finding opportunity." }
       },
-      required: ["opportunityId"]
+      required: []
     },
     parseInput(value: unknown) {
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid input");
       const id = (value as Record<string, unknown>).opportunityId;
+      if (id === undefined || id === null || id === "") return { opportunityId: null as string | null };
       if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid opportunity ID");
       return { opportunityId: id };
     },
-    async execute(input: { opportunityId: string }) {
+    async execute(input: { opportunityId: string | null }) {
+      const confirmedPersonOpportunities = activeOpportunities.filter((item) =>
+        item.status === "owner_confirmed" && item.intent_type === "find_person"
+      );
+      const selectedOpportunityId = input.opportunityId ?? (confirmedPersonOpportunities.length === 1
+        ? confirmedPersonOpportunities[0].id
+        : null);
+      if (!selectedOpportunityId) {
+        return {
+          status: "needs_clarification" as const,
+          message: confirmedPersonOpportunities.length > 1
+            ? "There are multiple confirmed person-finding opportunities. Ask which one the user means."
+            : "There is no confirmed person-finding opportunity ready to search. Ask the owner to review and confirm one.",
+          reasonCode: "OPPORTUNITY_SELECTION_REQUIRED",
+        };
+      }
       // Re-enter the authenticated discovery route so its existing ownership,
       // consent, eligibility, fairness and audit checks remain authoritative.
       const headers = new Headers(request.headers);
@@ -173,7 +189,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       const response = await fetch(new URL("/api/discover", request.url), {
         method: "POST",
         headers,
-        body: JSON.stringify({ opportunityId: input.opportunityId }),
+        body: JSON.stringify({ opportunityId: selectedOpportunityId }),
         cache: "no-store",
       });
       const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
@@ -197,7 +213,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       conversationId,
       constitutionVersion: AI_CONSTITUTION_VERSION,
     },
-    new AIToolRegistry(),
+    registry,
     async () => false,
     privateOpportunityContext,
   );
