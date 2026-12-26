@@ -129,7 +129,7 @@ Use only statements that clearly describe the authenticated user personally. Do 
     }
   }
   const displayName = typeof mergedDraft.display_name === "string" ? mergedDraft.display_name : "";
-  const slug = existing?.slug || displayName.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+  const slug = existing?.slug || displayName.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || `member-${personId.slice(0, 8)}`;
   const { error: saveError } = await admin.from("person_public_profiles").upsert({
     ...mergedDraft,
