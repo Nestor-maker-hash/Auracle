@@ -192,8 +192,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       const existing = target.data;
       const draftRecord = {
         person_id: personId,
-        conversation_id: existing ? undefined : conversationId,
-        intent_type: extractedDraft.intentType,
+        intent_type: existing?.intent_type ?? extractedDraft.intentType,
         domain: extractedDraft.domain,
         relationship_type: extractedDraft.relationshipType,
         summary: extractedDraft.summary,
@@ -218,7 +217,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       const saved = existing
         ? await admin.from("opportunity_drafts").update(draftRecord).eq("id", existing.id)
             .select("id").single()
-        : await admin.from("opportunity_drafts").insert(draftRecord).select("id").single();
+        : await admin.from("opportunity_drafts").insert({ ...draftRecord, conversation_id: conversationId }).select("id").single();
 
       if (saved.data?.id) {
         await admin.from("opportunity_conversation_links").upsert({
