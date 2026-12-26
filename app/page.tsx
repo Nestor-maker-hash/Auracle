@@ -379,6 +379,16 @@ export default function Home() {
           setThreadMessages(Array.isArray(data.messages) ? data.messages : []);
         })
         .catch(() => undefined);
+      void fetch(`/api/inbox/threads/${encodeURIComponent(activeInboxThreadId)}/disclosure`, { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const data = await response.json() as { preview?: OpportunityDisclosure; disclosed?: OpportunityDisclosure | null; canApprove?: boolean; approvedAt?: string };
+          setDisclosurePreview(data.preview ?? null);
+          setDisclosedOpportunity(data.disclosed ?? null);
+          setCanApproveDisclosure(data.canApprove === true);
+          setDisclosureApprovedAt(data.approvedAt ?? "");
+        })
+        .catch(() => undefined);
     }, 5000);
     return () => window.clearInterval(interval);
   }, [showInbox, activeInboxThreadId]);
