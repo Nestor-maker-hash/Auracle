@@ -187,6 +187,7 @@ export async function POST(request: NextRequest) {
     }
     start = end;
   }
+  const eligibleCount = ranked.length;
   ranked.splice(20);
 
   const { data: run, error: runError } = await admin.from("opportunity_match_runs")
@@ -254,6 +255,6 @@ export async function POST(request: NextRequest) {
       unknowns: result.unknowns,
     })),
     searchedPeople: grouped.size,
-    eligibleMatches: ranked.length,
+    eligibleMatches: eligibleCount,
   });
 }
