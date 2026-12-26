@@ -149,7 +149,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const registry = new AIToolRegistry();
   registry.register({
     name: "search_people",
-    description: "Search for people who may fit the authenticated user's confirmed opportunity. Use when the user asks to find, search for, or match people/candidates. The backend enforces opportunity ownership, candidate discovery consent, confirmed facts, eligibility, exposure accounting and Fair Opportunity. Do not use for suppliers or products.",
+    description: "Search for people who may fit the authenticated user's confirmed opportunity. Use when the user asks to find, search for, or match people/candidates. The backend enforces opportunity ownership, candidate discovery consent, confirmed facts, eligibility, exposure accounting and Fair Opportunity. It may also use only fields from a candidate's published public profile when that candidate separately opted into AURACLE opportunity matching; public profile claims are member-provided, not independently verified. Do not use for suppliers or products.",
     risk: "read",
     inputSchema: {
       type: "object",
