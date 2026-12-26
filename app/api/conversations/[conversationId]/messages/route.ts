@@ -148,7 +148,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   registry.register({
     name: "build_public_profile",
     description: "Prepare the authenticated user's public profile using only their own AURACLE conversation messages and explicitly stated or confirmed private facts. Save as a private draft when no profile is currently published. Never publish or enable matching. Use when the user asks you to create, write, fill, or update their public profile using what AURACLE knows about them.",
-    risk: "write",
+    risk: "proposal",
     inputSchema: { type: "object", additionalProperties: false, properties: {}, required: [] },
     parseInput(value: unknown) {
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid input");
