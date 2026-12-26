@@ -187,10 +187,11 @@ export async function POST(request: NextRequest) {
       .eq("conversation_id", conversationId)
       .eq("intent_type", intentType)
       .in("status", ["exploring", "clarifying", "draft_ready"])
+      .limit(1)
       .maybeSingle();
 
     const result = existing
-      ? await admin.from("opportunity_drafts").update(draft).eq("id", existing.id)
+      ? await admin.from("opportunity_drafts").update({ ...draft, status: existing.status }).eq("id", existing.id)
           .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,duration_text,updated_at").single()
       : await admin.from("opportunity_drafts").insert(draft)
           .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,duration_text,created_at,updated_at").single();
