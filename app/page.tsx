@@ -53,6 +53,16 @@ type InboxChatMessage = {
   is_mine: boolean;
 };
 
+type OpportunityDisclosure = Record<string, unknown>;
+
+function disclosureEntries(payload: OpportunityDisclosure) {
+  return Object.entries(payload).filter(([, value]) =>
+    value !== null && value !== undefined && value !== "" &&
+    !(Array.isArray(value) && value.length === 0) &&
+    !(typeof value === "object" && !Array.isArray(value) && value !== null && Object.keys(value).length === 0)
+  );
+}
+
 type DiscoveryResult = {
   id: string;
   label: string;
@@ -116,6 +126,11 @@ export default function Home() {
   const [chatLoading, setChatLoading] = useState(false);
   const [chatSending, setChatSending] = useState(false);
   const [inboxError, setInboxError] = useState("");
+  const [disclosurePreview, setDisclosurePreview] = useState<OpportunityDisclosure | null>(null);
+  const [disclosedOpportunity, setDisclosedOpportunity] = useState<OpportunityDisclosure | null>(null);
+  const [canApproveDisclosure, setCanApproveDisclosure] = useState(false);
+  const [disclosureApprovedAt, setDisclosureApprovedAt] = useState("");
+  const [disclosureApproving, setDisclosureApproving] = useState(false);
   const {
     conversations, activeId, setActiveId, active, messages, authenticated,
     loading, sending, error: conversationError, startConversation, sendMessage: persistMessage,
@@ -254,10 +269,48 @@ export default function Home() {
     }
   }
 
+  async function loadThreadDisclosure(threadId: string) {
+    setDisclosurePreview(null);
+    setDisclosedOpportunity(null);
+    setCanApproveDisclosure(false);
+    setDisclosureApprovedAt("");
+    try {
+      const response = await fetch(`/api/inbox/threads/${encodeURIComponent(threadId)}/disclosure`, { cache: "no-store" });
+      const data = await response.json() as { error?: string; preview?: OpportunityDisclosure; disclosed?: OpportunityDisclosure | null; canApprove?: boolean; approvedAt?: string };
+      if (!response.ok) throw new Error(data.error || "Unable to load disclosure details.");
+      setDisclosurePreview(data.preview ?? null);
+      setDisclosedOpportunity(data.disclosed ?? null);
+      setCanApproveDisclosure(data.canApprove === true);
+      setDisclosureApprovedAt(data.approvedAt ?? "");
+    } catch (error) {
+      setInboxError(error instanceof Error ? error.message : "Unable to load disclosure details.");
+    }
+  }
+
   async function openInboxThread(threadId: string) {
     setActiveInboxThreadId(threadId);
     setThreadMessages([]);
-    await loadThreadMessages(threadId);
+    await Promise.all([loadThreadMessages(threadId), loadThreadDisclosure(threadId)]);
+  }
+
+  async function approveOpportunityDisclosure() {
+    if (!activeInboxThreadId || !canApproveDisclosure || disclosureApproving) return;
+    setDisclosureApproving(true);
+    setInboxError("");
+    try {
+      const response = await fetch(`/api/inbox/threads/${encodeURIComponent(activeInboxThreadId)}/disclosure`, { method: "POST" });
+      const data = await response.json() as { error?: string; disclosed?: OpportunityDisclosure; approvedAt?: string };
+      if (!response.ok || !data.disclosed) throw new Error(data.error || "Unable to approve disclosure.");
+      setDisclosedOpportunity(data.disclosed);
+      setDisclosurePreview(null);
+      setCanApproveDisclosure(false);
+      setDisclosureApprovedAt(data.approvedAt ?? "");
+      await loadInbox();
+    } catch (error) {
+      setInboxError(error instanceof Error ? error.message : "Unable to approve disclosure.");
+    } finally {
+      setDisclosureApproving(false);
+    }
   }
 
   async function respondToMessageRequest(requestId: string, decision: "accept" | "decline") {
@@ -450,9 +503,25 @@ export default function Home() {
                   {activeInboxThreadId ? (
                     <section className="inbox-chat">
                       <div className="inbox-chat-header">
-                        <button className="record-action muted" onClick={() => { setActiveInboxThreadId(""); setThreadMessages([]); }}>← Back to inbox</button>
-                        <div><strong>AURACLE member</strong><p>{inboxThreads.find((thread) => thread.id === activeInboxThreadId)?.opportunity?.summary ?? "Private conversation"}</p></div>
+                        <button className="record-action muted" onClick={() => { setActiveInboxThreadId(""); setThreadMessages([]); setDisclosurePreview(null); setDisclosedOpportunity(null); setCanApproveDisclosure(false); }}>← Back to inbox</button>
+                        <div><strong>AURACLE member</strong><p>Private person-to-person conversation</p></div>
                       </div>
+                      {disclosedOpportunity ? (
+                        <div className="disclosure-card">
+                          <div className="disclosure-card-heading"><strong>Owner-approved opportunity details</strong><span>Shared for this chat only</span></div>
+                          {disclosureApprovedAt && <p className="disclosure-timestamp">Approved {new Date(disclosureApprovedAt).toLocaleString()}</p>}
+                          <dl>{disclosureEntries(disclosedOpportunity).map(([key, value]) => <div key={key}><dt>{readableLabel(key)}</dt><dd>{formatFactValue(value)}</dd></div>)}</dl>
+                        </div>
+                      ) : canApproveDisclosure && disclosurePreview ? (
+                        <div className="disclosure-card disclosure-preview">
+                          <div className="disclosure-card-heading"><strong>Review before sharing</strong><span>Only this recipient</span></div>
+                          <p className="disclosure-explainer">You control what this person can see. Approving shares the following saved opportunity details with this chat only. It does not make them public or share them with other matches.</p>
+                          <dl>{disclosureEntries(disclosurePreview).map(([key, value]) => <div key={key}><dt>{readableLabel(key)}</dt><dd>{formatFactValue(value)}</dd></div>)}</dl>
+                          <button className="discovery-search" onClick={() => void approveOpportunityDisclosure()} disabled={disclosureApproving}>{disclosureApproving ? "Approving…" : "Approve and share with this person"}</button>
+                        </div>
+                      ) : (
+                        <p className="disclosure-private-note">Opportunity details remain private unless the owner explicitly approves sharing them in this chat.</p>
+                      )}
                       <div className="inbox-message-list">
                         {chatLoading && threadMessages.length === 0 ? <div className="discovery-notice">Loading messages…</div> : threadMessages.map((message) => (
                           <div className={`inbox-message-row ${message.is_mine ? "mine" : ""}`} key={message.id}>
