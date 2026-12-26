@@ -146,6 +146,47 @@ export async function POST(request: NextRequest, context: RouteContext) {
       })));
 
   registerAIProvider(new GroqProvider());
+  const registry = new AIToolRegistry();
+  registry.register({
+    name: "search_people",
+    description: "Search for people who may fit the authenticated user's confirmed opportunity. Use when the user asks to find, search for, or match people/candidates. The backend enforces opportunity ownership, candidate discovery consent, confirmed facts, eligibility, exposure accounting and Fair Opportunity. Do not use for suppliers or products.",
+    risk: "read",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        opportunityId: { type: "string", description: "The ID of the user's active opportunity from the private opportunity context." }
+      },
+      required: ["opportunityId"]
+    },
+    parseInput(value: unknown) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid input");
+      const id = (value as Record<string, unknown>).opportunityId;
+      if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid opportunity ID");
+      return { opportunityId: id };
+    },
+    async execute(input: { opportunityId: string }) {
+      // Re-enter the authenticated discovery route so its existing ownership,
+      // consent, eligibility, fairness and audit checks remain authoritative.
+      const headers = new Headers(request.headers);
+      headers.delete("content-length");
+      const response = await fetch(new URL("/api/discover", request.url), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ opportunityId: input.opportunityId }),
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+      if (!response.ok) {
+        return {
+          status: response.status === 409 ? "needs_clarification" as const : "rejected" as const,
+          message: typeof payload?.error === "string" ? payload.error : "The search could not be completed.",
+          reasonCode: typeof payload?.code === "string" ? payload.code : "DISCOVERY_FAILED",
+        };
+      }
+      return { status: "success" as const, data: payload };
+    },
+  });
   const result = await runAssistantTurn(
     { conversationId, userMessage: content, purpose: "assistant" },
     trustedHistory,
