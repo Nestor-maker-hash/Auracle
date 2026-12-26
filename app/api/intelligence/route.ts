@@ -185,7 +185,7 @@ export async function POST(request: NextRequest) {
     };
 
     const { data: existing } = await admin.from("opportunity_drafts")
-      .select("id,status")
+      .select("id,status,intent_type")
       .eq("person_id", personId)
       .eq("conversation_id", conversationId)
       .in("status", ["exploring", "clarifying", "draft_ready", "owner_confirmed"])
@@ -194,7 +194,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     const result = existing
-      ? await admin.from("opportunity_drafts").update({ ...draft, conversation_id: undefined, status: existing.status }).eq("id", existing.id)
+      ? await admin.from("opportunity_drafts").update({ ...draft, intent_type: existing.intent_type, status: existing.status }).eq("id", existing.id)
           .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,compensation_model,location_mode,weekly_hours,duration_text,updated_at").single()
       : await admin.from("opportunity_drafts").insert(draft)
           .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,compensation_model,location_mode,weekly_hours,duration_text,created_at,updated_at").single();
