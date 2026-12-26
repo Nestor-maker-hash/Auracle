@@ -76,14 +76,16 @@ export async function POST(request: NextRequest) {
   }
 
   const { data: consent } = await admin.from("person_fact_records")
-    .select("id")
+     .select("id,expires_at")
     .eq("person_id", match.candidate_person_id)
     .eq("discoverable", true)
     .eq("status", "confirmed")
     .eq("purpose", "opportunity_matching")
     .limit(1)
     .maybeSingle();
-  if (!consent) return NextResponse.json({ error: "This member is no longer available for discovery." }, { status: 409 });
+  if (!consent || (consent.expires_at && new Date(consent.expires_at).getTime() <= Date.now())) {
+    return NextResponse.json({ error: "This member is no longer available for discovery." }, { status: 409 });
+  }
 
   const { data: created, error } = await admin.from("message_requests").insert({
     match_result_id: matchResultId,
