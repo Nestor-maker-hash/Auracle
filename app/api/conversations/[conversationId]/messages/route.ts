@@ -146,8 +146,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
       content,
     ];
 
+    const { data: knownOpportunities } = await admin.from("opportunity_drafts")
+      .select("id,intent_type,domain,summary")
+      .eq("person_id", personId)
+      .in("status", ["exploring", "clarifying", "draft_ready", "owner_confirmed"])
+      .order("updated_at", { ascending: false })
+      .limit(30);
+
     const [extractedDraft, assistantInsert] = await Promise.all([
-      extractOpportunityDraft(userStatements).catch(() => null),
+      extractOpportunityDraft(userStatements, (knownOpportunities ?? []).map((item) => ({
+        id: item.id, intentType: item.intent_type, domain: item.domain, summary: item.summary,
+      }))).catch(() => null),
       admin.from("conversation_messages")
         .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
         .select("id,role,content,created_at")
@@ -160,35 +169,64 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
 
     if (extractedDraft) {
-      const { data: existingDraft } = await admin.from("opportunity_drafts")
-        .select("id")
+      const relatedCandidate = extractedDraft.relatedOpportunityId
+        ? (knownOpportunities ?? []).find((item) => item.id === extractedDraft.relatedOpportunityId)
+        : null;
+      const { data: sameConversation } = relatedCandidate ? { data: null } : await admin.from("opportunity_drafts")
+        .select("id,status,requirements,unknowns,intent_type")
         .eq("person_id", personId)
         .eq("conversation_id", conversationId)
-        .eq("intent_type", extractedDraft.intentType)
-        .in("status", ["exploring", "clarifying", "draft_ready"])
+        .in("status", ["exploring", "clarifying", "draft_ready", "owner_confirmed"])
+        .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
+      const target = relatedCandidate
+        ? await admin.from("opportunity_drafts")
+            .select("id,status,requirements,unknowns,intent_type")
+            .eq("id", relatedCandidate.id)
+            .eq("person_id", personId)
+            .maybeSingle()
+        : { data: sameConversation, error: null };
+
+      const existing = target.data;
       const draftRecord = {
         person_id: personId,
-        conversation_id: conversationId,
+        conversation_id: existing ? undefined : conversationId,
         intent_type: extractedDraft.intentType,
         domain: extractedDraft.domain,
         relationship_type: extractedDraft.relationshipType,
         summary: extractedDraft.summary,
-        requirements: extractedDraft.requirements,
-        unknowns: extractedDraft.unknowns,
-        status: extractedDraft.status,
+        requirements: {
+          ...(existing?.requirements && typeof existing.requirements === "object" ? existing.requirements as Record<string, unknown> : {}),
+          ...extractedDraft.requirements,
+        },
+        unknowns: Array.from(new Set([
+          ...(Array.isArray(existing?.unknowns) ? existing.unknowns as string[] : []),
+          ...extractedDraft.unknowns,
+        ])),
+        status: existing?.status ?? extractedDraft.status,
         compensation_status: extractedDraft.compensationStatus,
         location_mode: extractedDraft.locationMode,
         weekly_hours: extractedDraft.weeklyHours,
         duration_text: extractedDraft.durationText,
+        compensation_model: typeof extractedDraft.requirements.compensation_model === "string"
+          ? extractedDraft.requirements.compensation_model
+          : undefined,
       };
 
-      if (existingDraft) {
-        await admin.from("opportunity_drafts").update(draftRecord).eq("id", existingDraft.id);
-      } else {
-        await admin.from("opportunity_drafts").insert(draftRecord);
+      const saved = existing
+        ? await admin.from("opportunity_drafts").update(draftRecord).eq("id", existing.id)
+            .select("id").single()
+        : await admin.from("opportunity_drafts").insert(draftRecord).select("id").single();
+
+      if (saved.data?.id) {
+        await admin.from("opportunity_conversation_links").upsert({
+          opportunity_id: saved.data.id,
+          conversation_id: conversationId,
+          person_id: personId,
+          relationship: existing ? "follow_up" : "source",
+        }, { onConflict: "opportunity_id,conversation_id" });
       }
     }
 
