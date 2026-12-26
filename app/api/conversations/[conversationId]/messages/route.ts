@@ -145,6 +145,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
         durationText: item.duration_text,
       })));
 
+  registerAIProvider(new GroqProvider());
+  const registry = new AIToolRegistry();
   registry.register({
     name: "build_public_profile",
     description: "Prepare the authenticated user's public profile using only their own AURACLE conversation messages and explicitly stated or confirmed private facts. Save as a private draft when no profile is currently published. Never publish or enable matching. Use when the user asks you to create, write, fill, or update their public profile using what AURACLE knows about them.",
@@ -169,9 +171,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return { status: "success" as const, data: payload };
     },
   });
-
-  registerAIProvider(new GroqProvider());
-  const registry = new AIToolRegistry();
   registry.register({
     name: "search_people",
     description: "Search for people who may fit the authenticated user's confirmed opportunity. Use when the user asks to find, search for, or match people/candidates. The backend enforces opportunity ownership, candidate discovery consent, confirmed facts, eligibility, exposure accounting and Fair Opportunity. It may also use only fields from a candidate's published public profile when that candidate separately opted into AURACLE opportunity matching; public profile claims are member-provided, not independently verified. Do not use for suppliers or products.",
@@ -414,6 +413,19 @@ export async function POST(request: NextRequest, context: RouteContext) {
       .eq("id", conversationId)
       .eq("person_id", personId);
 
+    const profileToolResult = result.toolResults.find((toolResult) =>
+      toolResult.status === "success" && toolResult.data && typeof toolResult.data === "object" &&
+      "status" in (toolResult.data as Record<string, unknown>) &&
+      ["saved_private_draft", "preview_only"].includes(String((toolResult.data as Record<string, unknown>).status))
+    );
+    const profileAction = profileToolResult?.data && typeof profileToolResult.data === "object"
+      ? {
+          status: String((profileToolResult.data as Record<string, unknown>).status),
+          message: typeof (profileToolResult.data as Record<string, unknown>).message === "string"
+            ? String((profileToolResult.data as Record<string, unknown>).message) : "Your profile draft is ready to review.",
+        }
+      : null;
+
     const discoveryMatches = result.toolResults
       .filter((toolResult) => toolResult.status === "success" && toolResult.data && typeof toolResult.data === "object")
       .flatMap((toolResult) => {
@@ -428,7 +440,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         typeof (item as { adjustedScore?: unknown }).adjustedScore === "number")
       .slice(0, 20);
 
-    return NextResponse.json({ message, assistantMessage, discoveryMatches }, { status: 201 });
+    return NextResponse.json({ message, assistantMessage, discoveryMatches, profileAction }, { status: 201 });
   } catch {
     return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
   }
