@@ -15,6 +15,14 @@ function toMessage(row: StoredMessage): ConversationMessage {
   return { id: row.id, role: row.role, text: row.content, createdAt: new Date(row.created_at).getTime() };
 }
 
+function mergeMessages(...groups: ConversationMessage[][]): ConversationMessage[] {
+  const byId = new Map<string, ConversationMessage>();
+  for (const group of groups) {
+    for (const message of group) byId.set(message.id, message);
+  }
+  return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
+
 function titleFrom(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > 42 ? clean.slice(0, 39) + "…" : clean || "New conversation";
@@ -70,7 +78,10 @@ export function usePersistentConversations() {
         const response = await fetch(`/api/conversations/${encodeURIComponent(activeId)}/messages`, { cache: "no-store" });
         if (!response.ok) throw new Error("Unable to load this conversation.");
         const payload = await response.json() as { messages: StoredMessage[] };
-        if (!cancelled) setMessagesByConversation((current) => ({ ...current, [activeId]: payload.messages.map(toMessage) }));
+        if (!cancelled) setMessagesByConversation((current) => ({
+          ...current,
+          [activeId]: mergeMessages(current[activeId] ?? [], payload.messages.map(toMessage)),
+        }));
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load messages.");
       }
@@ -123,7 +134,10 @@ export function usePersistentConversations() {
       const assistant = payload.assistantMessage ? toMessage(payload.assistantMessage) : null;
       setMessagesByConversation((current) => ({
         ...current,
-        [conversationId]: [...(current[conversationId] ?? []), saved, ...(assistant ? [assistant] : [])],
+        [conversationId]: mergeMessages(
+          current[conversationId] ?? [],
+          [saved, ...(assistant ? [assistant] : [])],
+        ),
       }));
       if (payload.aiError) setError("Your message was saved, but AURACLE could not complete a response. Please try again.");
       setConversations((current) => current.map((item) => item.id === conversationId
