@@ -1,7 +1,7 @@
 # AURACLE AI Runtime — Implementation Baseline
 
-**Version:** 0.3.0  
-**Status:** Authenticated conversation storage and Groq-backed assistant replies are connected. Intent-understanding behaviour has been strengthened. Structured fact and opportunity persistence, domain tools, and token streaming remain future work.  
+**Version:** 0.4.0  
+**Status:** Authenticated conversation storage and Groq-backed assistant replies are connected. Private person-fact and opportunity-draft persistence is deployed, with an authenticated API and My Intelligence read UI. Automatic extraction, owner decision controls, candidate discovery, Fair Opportunity execution, messaging, and token streaming remain future work.  
 **Related:** [AI-CONSTITUTION.md](AI-CONSTITUTION.md), [AI-TOOL-CONTRACTS.md](AI-TOOL-CONTRACTS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [Person Intelligence and Opportunity Understanding](docs/PERSON-INTELLIGENCE-AND-OPPORTUNITY.md)
 
 ## What exists in code
@@ -22,7 +22,7 @@
 - Structured person facts, provenance records, confirmation, correction, withdrawal, purpose controls, and public-profile publishing are not implemented.
 - Approval-gated tools remain unavailable until exact-action approval binding, audit, and idempotency are implemented and tested.
 - The first integration supports conversational reasoning and clarification only. Matching and transactions are not live.
-- Identity and conversation tables are deployed; account isolation has been tested through separate accounts.
+- Identity, conversation, private fact, and private opportunity-draft tables are deployed. Fact and draft tables are RLS owner-scoped and client read-only; server writes verify authenticated ownership. Account isolation has been tested through separate accounts.
 
 ## Next implementation sequence
 
