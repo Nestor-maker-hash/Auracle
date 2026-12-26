@@ -535,7 +535,6 @@ export default function Home() {
                           ) : (
                             <button className="discovery-search" onClick={() => {
                               setActiveMessageMatch(match.id);
-                              const opportunity = opportunityDrafts.find((item) => item.id === discoveryOpportunityId);
                               setMessageRequestDraft("Hello, I'd like to connect with you on AURACLE. I came across your profile and would like to discuss a possible opportunity. Would you be open to chatting?");
                             }}>Send message request</button>
                           )}
