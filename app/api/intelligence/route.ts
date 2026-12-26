@@ -266,7 +266,7 @@ export async function PATCH(request: NextRequest) {
       if (!["proposed", "confirmed"].includes(fact.status)) {
         return NextResponse.json({ error: "This fact can no longer be withdrawn." }, { status: 409 });
       }
-      update = { status: "withdrawn", confirmed_at: null };
+      update = { status: "withdrawn", confirmed_at: null, discoverable: false };
       allowedStatuses = ["proposed", "confirmed"];
     }
 
