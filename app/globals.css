@@ -347,3 +347,9 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .public-profile-tags, .public-profile-links { display: flex; flex-wrap: wrap; gap: 7px; }
 .public-profile-tags span, .public-profile-links a { padding: 6px 9px; border: 1px solid #e5ebe1; border-radius: 6px; color: #53654f; background: #fafcf9; font-size: 10px; text-decoration: none; }
 .public-profile-card footer { margin-top: 34px; padding-top: 14px; border-top: 1px solid #edf0ea; color: #969e91; font-size: 9px; line-height: 1.6; }
+
+.chat-profile-action-card { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-top:13px; padding:13px; border:1px solid #e2e9df; border-radius:10px; background:#fbfdf9; }
+.chat-profile-action-copy { min-width:0; flex:1 1 190px; }
+.chat-profile-action-copy strong { display:block; color:#3d513d; font-size:11px; }
+.chat-profile-action-copy p { margin:5px 0 0; color:#788275; font-size:10px; line-height:1.55; }
+.chat-review-profile { display:inline-flex; align-items:center; gap:6px; }
