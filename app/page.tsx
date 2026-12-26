@@ -302,6 +302,21 @@ export default function Home() {
   }
 
   useEffect(() => {
+    if (!showInbox) return;
+    const interval = window.setInterval(() => {
+      void fetch("/api/message-requests", { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const data = await response.json() as { requests?: MessageRequest[]; threads?: InboxThread[] };
+          setMessageRequests(Array.isArray(data.requests) ? data.requests : []);
+          setInboxThreads(Array.isArray(data.threads) ? data.threads : []);
+        })
+        .catch(() => undefined);
+    }, 15000);
+    return () => window.clearInterval(interval);
+  }, [showInbox]);
+
+  useEffect(() => {
     if (!showInbox || !activeInboxThreadId) return;
     const interval = window.setInterval(() => {
       void fetch(`/api/inbox/threads/${encodeURIComponent(activeInboxThreadId)}/messages`, { cache: "no-store" })
