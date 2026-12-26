@@ -82,8 +82,27 @@ export default function Home() {
   }, [authenticated]);
 
   useEffect(() => {
-    if (showIntelligence) void loadIntelligence();
-  }, [showIntelligence, loadIntelligence]);
+    if (!showIntelligence || !authenticated) return;
+    let cancelled = false;
+    fetch("/api/intelligence", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load private intelligence.");
+        return response.json() as Promise<{ facts?: IntelligenceFact[]; opportunities?: OpportunityDraft[] }>;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
+        setOpportunityDrafts(Array.isArray(data.opportunities) ? data.opportunities : []);
+        setIntelligenceError("");
+      })
+      .catch(() => {
+        if (!cancelled) setIntelligenceError("Your private intelligence could not be loaded. Please try again.");
+      })
+      .finally(() => {
+        if (!cancelled) setIntelligenceLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [showIntelligence, authenticated]);
 
   async function submitIntelligenceDecision(payload: Record<string, string>) {
     setIntelligenceError("");
@@ -130,7 +149,7 @@ export default function Home() {
         <div className="side-section">
           <p className="side-label">WORKSPACE</p>
           <button className="side-link active" onClick={() => setShowDiscover(false)}><MessageCircle size={17} /><span>Ask AURACLE</span></button>
-          <button className="side-link" onClick={() => setShowIntelligence(true)}><Sparkles size={17} /><span>My intelligence</span></button>
+          <button className="side-link" onClick={() => { setIntelligenceLoading(true); setShowIntelligence(true); }}><Sparkles size={17} /><span>My intelligence</span></button>
           <button className={`side-link ${showDiscover ? "selected" : ""}`} onClick={() => setShowDiscover(!showDiscover)}><Compass size={17} /><span>Discover</span></button>
           {showDiscover && <div className="side-sub">Discoveries will appear here when matching is connected.</div>}
         </div>
