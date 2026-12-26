@@ -675,7 +675,9 @@ export default function Home() {
                               <div className="inbox-person-details">
                                 <strong>{item.otherPerson?.display_name || "AURACLE member"}</strong>
                                 <span>{item.otherPerson?.headline || "No public profile available"}</span>
+                                {item.otherPerson?.bio && <small>{item.otherPerson.bio.slice(0, 180)}{item.otherPerson.bio.length > 180 ? "…" : ""}</small>}
                                 {item.otherPerson?.location_label && <small>{item.otherPerson.location_label}</small>}
+                                {(item.otherPerson?.skills?.length ?? 0) > 0 && <small>Skills: {item.otherPerson!.skills.slice(0, 5).join(" · ")}</small>}
                                 {item.otherPerson?.slug && <Link className="inbox-profile-link" href={`/p/${encodeURIComponent(item.otherPerson.slug)}`}>View public profile <ArrowUpRight size={12} /></Link>}
                               </div>
                             </div>
