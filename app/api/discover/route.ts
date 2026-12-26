@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { randomInt } from "node:crypto";
 import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -173,8 +174,20 @@ export async function POST(request: NextRequest) {
       const penalty = Math.min(30, exposure.shown * 3 + exposure.requested * 6);
       return { ...item, fairnessAdjustment: -penalty, adjustedScore: Math.max(0, item.score - penalty) };
     })
-    .sort((a, b) => b.adjustedScore - a.adjustedScore || a.score - b.score)
-    .slice(0, 20);
+    .sort((a, b) => b.adjustedScore - a.adjustedScore);
+
+  // Randomise equal adjusted-score cohorts so the same profile is not always
+  // first merely because of insertion order or a secondary score.
+  for (let start = 0; start < ranked.length;) {
+    let end = start + 1;
+    while (end < ranked.length && ranked[end].adjustedScore === ranked[start].adjustedScore) end += 1;
+    for (let i = end - 1; i > start; i -= 1) {
+      const j = start + randomInt(i - start + 1);
+      [ranked[i], ranked[j]] = [ranked[j], ranked[i]];
+    }
+    start = end;
+  }
+  ranked.splice(20);
 
   const { data: run, error: runError } = await admin.from("opportunity_match_runs")
     .insert({
