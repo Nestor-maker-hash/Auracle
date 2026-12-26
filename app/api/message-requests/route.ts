@@ -36,6 +36,35 @@ export async function GET() {
     : { data: [] };
   const summaries = new Map((opportunities ?? []).map((item) => [item.id, item]));
   const threadIds = (threads ?? []).map((item) => item.id);
+  const counterpartIds = Array.from(new Set([
+    ...(data ?? []).map((item) => item.sender_person_id === personId ? item.recipient_person_id : item.sender_person_id),
+    ...(threads ?? []).map((item) => item.participant_one_person_id === personId ? item.participant_two_person_id : item.participant_one_person_id),
+  ]));
+  const { data: publicProfiles } = counterpartIds.length
+    ? await admin.from("person_public_profiles")
+      .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+      .in("person_id", counterpartIds)
+      .eq("is_published", true)
+    : { data: [] };
+  const profilesByPerson = new Map((publicProfiles ?? []).map((profile) => [profile.person_id, {
+    slug: profile.slug,
+    display_name: profile.display_name,
+    headline: profile.headline,
+    bio: profile.bio,
+    location_label: profile.location_label,
+    experience_summary: profile.experience_summary,
+    experience_level: profile.experience_level,
+    availability: profile.availability,
+    skills: profile.skills,
+    interests: profile.interests,
+    languages: profile.languages,
+    services: profile.services,
+    products: profile.products,
+    work_preferences: profile.work_preferences,
+    portfolio_url: profile.portfolio_url,
+    website_url: profile.website_url,
+  }]));
+  const threadByRequest = new Map((threads ?? []).map((thread) => [thread.request_id, thread.id]));
   const { data: latestMessages } = threadIds.length
     ? await admin.from("person_thread_messages")
       .select("thread_id,content,sender_person_id,created_at")
@@ -50,6 +79,8 @@ export async function GET() {
     requests: (data ?? []).map((item) => ({
       id: item.id,
       message: item.message,
+      threadId: threadByRequest.get(item.id) ?? null,
+      otherPerson: profilesByPerson.get(item.sender_person_id === personId ? item.recipient_person_id : item.sender_person_id) ?? null,
       status: item.status,
       created_at: item.created_at,
       updated_at: item.updated_at,
@@ -61,6 +92,7 @@ export async function GET() {
     threads: (threads ?? []).map((thread) => ({
       id: thread.id,
       created_at: thread.created_at,
+      otherPerson: profilesByPerson.get(thread.participant_one_person_id === personId ? thread.participant_two_person_id : thread.participant_one_person_id) ?? null,
       last_message_at: thread.last_message_at,
       // The recruiter (participant one) may see their own opportunity context; the contacted person may not.
       opportunity: thread.participant_one_person_id === personId ? summaries.get(thread.opportunity_id) ?? null : null,
