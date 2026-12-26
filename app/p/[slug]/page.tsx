@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 type PublicProfile = {
   slug: string; display_name: string; headline: string; bio: string;
-  location_label: string; experience_summary: string; skills: string[];
+  location_label: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
   interests: string[]; languages: string[]; services: string[]; products: string[];
   work_preferences: string[]; portfolio_url: string; website_url: string;
 };
@@ -20,7 +20,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const admin = createAdminClient();
   const { data } = await admin.from("person_public_profiles")
-    .select("slug,display_name,headline,bio,location_label,experience_summary,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
   if (!data) notFound();
   const profile = data as PublicProfile;
@@ -34,7 +34,9 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         {profile.headline && <p className="public-profile-headline">{profile.headline}</p>}
         {profile.location_label && <p className="public-profile-location">{profile.location_label}</p>}
         {profile.bio && <section className="public-profile-section"><h2>About</h2><p>{profile.bio}</p></section>}
+        {profile.experience_level && <section className="public-profile-section"><h2>Experience level</h2><p>{profile.experience_level}</p></section>}
         {profile.experience_summary && <section className="public-profile-section"><h2>Experience</h2><p>{profile.experience_summary}</p></section>}
+        {profile.availability && <section className="public-profile-section"><h2>Availability</h2><p>{profile.availability}</p></section>}
         <TagList title="Skills" items={profile.skills ?? []} />
         <TagList title="Interests" items={profile.interests ?? []} />
         <TagList title="Languages" items={profile.languages ?? []} />
