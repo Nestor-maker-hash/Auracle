@@ -389,7 +389,21 @@ export async function POST(request: NextRequest, context: RouteContext) {
       .eq("id", conversationId)
       .eq("person_id", personId);
 
-    return NextResponse.json({ message, assistantMessage }, { status: 201 });
+    const discoveryMatches = result.toolResults
+      .filter((toolResult) => toolResult.status === "success" && toolResult.data && typeof toolResult.data === "object")
+      .flatMap((toolResult) => {
+        const data = toolResult.data as { results?: unknown };
+        return Array.isArray(data.results) ? data.results : [];
+      })
+      .filter((item): item is {
+        id: string; label: string; score: number; fairnessAdjustment: number;
+        adjustedScore: number; reasons: string[]; unknowns: string[]; contactStatus?: string;
+      } => !!item && typeof item === "object" &&
+        typeof (item as { id?: unknown }).id === "string" &&
+        typeof (item as { adjustedScore?: unknown }).adjustedScore === "number")
+      .slice(0, 20);
+
+    return NextResponse.json({ message, assistantMessage, discoveryMatches }, { status: 201 });
   } catch {
     return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
   }
