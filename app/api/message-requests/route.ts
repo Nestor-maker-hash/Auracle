@@ -147,7 +147,7 @@ export async function PATCH(request: NextRequest) {
 
   const status = decision === "accept" ? "accepted" : "declined";
   const { data, error } = await admin.from("message_requests")
-    .update({ status, responded_at: new Date().toISOString() })
+     .update({ status, responded_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq("id", requestId)
     .eq("recipient_person_id", personId)
     .eq("status", "pending")
