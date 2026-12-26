@@ -167,6 +167,15 @@ export async function POST(request: NextRequest) {
     exposureCounts.set(row.candidate_person_id, count);
   }
   const priorRequests = priorRequestsResult.data ?? [];
+  const contactStatusByPerson = new Map<string, string>();
+  for (const row of priorRequests) {
+    // Prefer the most consequential existing relationship when historical rows exist.
+    const current = contactStatusByPerson.get(row.recipient_person_id);
+    const priority: Record<string, number> = { accepted: 3, pending: 2, declined: 1 };
+    if (!current || (priority[row.status] ?? 0) > (priority[current] ?? 0)) {
+      contactStatusByPerson.set(row.recipient_person_id, row.status);
+    }
+  }
   const alreadyRequested = new Set(priorRequests.map((row) => row.recipient_person_id));
   const priorContactSummary = {
     previouslyContacted: alreadyRequested.size,
@@ -174,12 +183,18 @@ export async function POST(request: NextRequest) {
     pendingContacts: priorRequests.filter((row) => row.status === "pending").length,
     declinedContacts: priorRequests.filter((row) => row.status === "declined").length,
   };
+  // Contact history is metadata, not an eligibility exclusion. Keep every eligible
+  // person in the ranked pool; the request API still prevents duplicate requests.
   const ranked = scored
-    .filter((item) => !alreadyRequested.has(item.personId))
     .map((item) => {
       const exposure = exposureCounts.get(item.personId) ?? { shown: 0, requested: 0 };
       const penalty = Math.min(30, exposure.shown * 3 + exposure.requested * 6);
-      return { ...item, fairnessAdjustment: -penalty, adjustedScore: Math.max(0, item.score - penalty) };
+      return {
+        ...item,
+        contactStatus: contactStatusByPerson.get(item.personId) ?? "not_contacted",
+        fairnessAdjustment: -penalty,
+        adjustedScore: Math.max(0, item.score - penalty),
+      };
     })
     .sort((a, b) => b.adjustedScore - a.adjustedScore);
 
@@ -260,6 +275,7 @@ export async function POST(request: NextRequest) {
       adjustedScore: Math.max(0, result.match_score + result.fairness_adjustment),
       reasons: result.reasons,
       unknowns: result.unknowns,
+      contactStatus: contactStatusByPerson.get(result.candidate_person_id) ?? "not_contacted",
     })),
     searchedPeople: grouped.size,
     eligibleMatches: eligibleCount,
