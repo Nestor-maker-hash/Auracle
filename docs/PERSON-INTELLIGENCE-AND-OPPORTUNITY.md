@@ -115,3 +115,27 @@ The first persistence layer is now deployed to the Auracle Supabase project as m
 - The My Intelligence drawer now reads and displays saved facts and opportunity drafts from this API. Owners can confirm/reject proposed facts, withdraw confirmed facts, confirm drafts only when marked ready, or withdraw drafts. Confirming a draft does not publish it or trigger candidate discovery.
 
 Still not implemented: fact correction, candidate search, Fair Opportunity accounting, and message requests. No candidate search is performed by this foundation.
+
+
+## 11. Cross-conversation intelligence and opportunity continuity
+
+Conversations remain independent source records. Person intelligence is the durable, owner-governed understanding accumulated from multiple conversations; it is not a copy of a single chat transcript.
+
+An opportunity is an independent evolving record. It may be linked to multiple conversations through `opportunity_conversation_links`, whose relationship identifies the originating conversation, a follow-up, a clarification, or supporting evidence. A new conversation can enrich an existing opportunity only when its goal clearly matches; shared person identity, project name, or domain alone is insufficient. The AI may suggest the relationship, but the server validates the target belongs to the authenticated person before linking it.
+
+The original conversation reference on `opportunity_drafts` remains as a legacy/source pointer. The link table is the authoritative many-to-many provenance relationship going forward. Conversation history is never merged or rewritten.
+
+Intent classification is descriptive, not an identity key. Once an opportunity is created, later extraction must not create a duplicate merely because the model alternates between labels such as `find_person` and `offer_work`. Existing opportunity identity is retained while new information enriches its fields. Distinct goals remain distinct opportunities.
+
+Compensation model and compensation amount are separate. For example, `compensation_model = salary` can coexist with `compensation_status = undecided` when the owner wants to assess candidates before setting an amount. The assistant must not repeatedly request an amount the owner has explicitly chosen to leave open, and must not invent salary benchmarks.
+
+### Cross-conversation acceptance criteria
+
+1. Multiple conversations can link to one evolving opportunity without merging their message histories.
+2. One person can maintain several unrelated opportunities at the same time.
+3. A follow-up conversation links only when its goal clearly matches an existing opportunity.
+4. Every opportunity-conversation link is scoped to the same owner/person and remains private.
+5. A model's changing intent label cannot create a duplicate of an existing opportunity.
+6. Compensation model and amount/status are independently represented.
+7. New extraction enriches existing information without silently discarding prior requirements or provenance.
+8. A different goal creates a separate opportunity, even when it concerns the same project or domain.
