@@ -46,7 +46,7 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(100),
     supabase.from("opportunity_drafts")
-      .select("id,conversation_id,intent_type,domain,relationship_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,start_at,duration_text,schema_version,created_at,updated_at")
+      .select("id,conversation_id,intent_type,domain,relationship_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,start_at,duration_text,compensation_model,schema_version,created_at,updated_at")
       .eq("person_id", personId)
       .order("updated_at", { ascending: false })
       .limit(50),
@@ -150,6 +150,7 @@ export async function POST(request: NextRequest) {
     const compensationStatus = body.compensationStatus === undefined ? "undecided" : String(body.compensationStatus);
     const weeklyHours = body.weeklyHours === undefined || body.weeklyHours === null ? null : body.weeklyHours;
     const durationText = body.durationText === undefined || body.durationText === null ? null : String(body.durationText);
+    const compensationModel = body.compensationModel === undefined || body.compensationModel === null ? null : String(body.compensationModel);
 
     if (
       !INTENTS.has(intentType) || summary.length < 1 || summary.length > 4000 ||
@@ -159,6 +160,7 @@ export async function POST(request: NextRequest) {
       (relationshipType !== null && !RELATIONSHIPS.has(relationshipType)) ||
       !["unspecified", "remote", "hybrid", "on_site"].includes(locationMode) ||
       !["undecided", "discussing", "defined"].includes(compensationStatus) ||
+      (compensationModel !== null && !["salary", "hourly", "fixed_fee", "equity", "unpaid", "negotiable", "undecided"].includes(compensationModel)) ||
       (weeklyHours !== null && (!Number.isInteger(weeklyHours) || Number(weeklyHours) < 1 || Number(weeklyHours) > 80)) ||
       (durationText !== null && durationText.length > 160)
     ) {
@@ -176,6 +178,7 @@ export async function POST(request: NextRequest) {
       unknowns,
       status: "exploring",
       compensation_status: compensationStatus,
+      compensation_model: compensationModel,
       location_mode: locationMode,
       weekly_hours: weeklyHours,
       duration_text: durationText,
@@ -185,16 +188,25 @@ export async function POST(request: NextRequest) {
       .select("id,status")
       .eq("person_id", personId)
       .eq("conversation_id", conversationId)
-      .eq("intent_type", intentType)
-      .in("status", ["exploring", "clarifying", "draft_ready"])
+      .in("status", ["exploring", "clarifying", "draft_ready", "owner_confirmed"])
+      .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     const result = existing
-      ? await admin.from("opportunity_drafts").update({ ...draft, status: existing.status }).eq("id", existing.id)
-          .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,duration_text,updated_at").single()
+      ? await admin.from("opportunity_drafts").update({ ...draft, conversation_id: undefined, status: existing.status }).eq("id", existing.id)
+          .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,compensation_model,location_mode,weekly_hours,duration_text,updated_at").single()
       : await admin.from("opportunity_drafts").insert(draft)
-          .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,location_mode,weekly_hours,duration_text,created_at,updated_at").single();
+          .select("id,intent_type,summary,requirements,unknowns,status,compensation_status,compensation_model,location_mode,weekly_hours,duration_text,created_at,updated_at").single();
+
+    if (!result.error && result.data) {
+      await admin.from("opportunity_conversation_links").upsert({
+        opportunity_id: result.data.id,
+        conversation_id: conversationId,
+        person_id: personId,
+        relationship: existing ? "follow_up" : "source",
+      }, { onConflict: "opportunity_id,conversation_id" });
+    }
 
     if (result.error || !result.data) {
       return NextResponse.json({ error: "Unable to save opportunity draft." }, { status: 500 });
