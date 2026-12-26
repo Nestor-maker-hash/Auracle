@@ -276,6 +276,7 @@ export default function Home() {
                   {opportunity.unknowns?.length > 0 && <p className="record-note">Still to clarify: {opportunity.unknowns.map(readableLabel).join(", ")}</p>}
                   {opportunity.status === "draft_ready" && <div className="record-actions"><button className="record-action" onClick={() => void submitIntelligenceDecision({ kind: "opportunity_decision", opportunityId: opportunity.id, decision: "confirm" })}>Confirm draft</button></div>}
                   {["exploring", "clarifying", "draft_ready", "owner_confirmed"].includes(opportunity.status) && <div className="record-actions"><button className="record-action muted" onClick={() => void submitIntelligenceDecision({ kind: "opportunity_decision", opportunityId: opportunity.id, decision: "withdraw" })}>Withdraw draft</button></div>}
+                  {opportunity.status === "withdrawn" && <div className="record-actions"><button className="record-action" onClick={() => void submitIntelligenceDecision({ kind: "opportunity_decision", opportunityId: opportunity.id, decision: "reopen" })}>Reopen opportunity</button></div>}
                 </div>
               ))}
             </div>
