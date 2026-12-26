@@ -121,6 +121,7 @@ export default function Home() {
   const [chatActionMatch, setChatActionMatch] = useState("");
   const [chatActionDraft, setChatActionDraft] = useState("");
   const [chatActionSending, setChatActionSending] = useState(false);
+  const [chatActionError, setChatActionError] = useState("");
   const [chatActionSentIds, setChatActionSentIds] = useState<string[]>([]);
   const [messageRequests, setMessageRequests] = useState<MessageRequest[]>([]);
   const [inboxThreads, setInboxThreads] = useState<InboxThread[]>([]);
@@ -423,7 +424,7 @@ export default function Home() {
     const message = chatActionDraft.trim();
     if (!message || chatActionSending) return;
     setChatActionSending(true);
-    setInboxError("");
+    setChatActionError("");
     try {
       const response = await fetch("/api/message-requests", {
         method: "POST",
@@ -436,7 +437,7 @@ export default function Home() {
       setChatActionMatch("");
       setChatActionDraft("");
     } catch (error) {
-      setInboxError(error instanceof Error ? error.message : "Unable to send message request.");
+      setChatActionError(error instanceof Error ? error.message : "Unable to send message request.");
     } finally {
       setChatActionSending(false);
     }
@@ -700,15 +701,17 @@ export default function Home() {
                               <div className="chat-match-request-editor">
                                 <label htmlFor={`chat-request-${match.id}`}>Review your message request</label>
                                 <textarea id={`chat-request-${match.id}`} value={chatActionDraft} onChange={(event) => setChatActionDraft(event.target.value)} rows={3} maxLength={4000} />
+                                {chatActionError && <p className="chat-match-status" role="alert">{chatActionError}</p>}
                                 <div className="match-actions">
-                                  <button className="record-action muted" onClick={() => setChatActionMatch("")}>Cancel</button>
+                                  <button className="record-action muted" onClick={() => { setChatActionMatch(""); setChatActionError(""); }}>Cancel</button>
                                   <button className="record-action" onClick={() => void sendChatMatchRequest(match.id)} disabled={chatActionSending || !chatActionDraft.trim()}>{chatActionSending ? "Sending…" : "Confirm and send request"}</button>
                                 </div>
                               </div>
                             ) : (
                               <button className="record-action chat-send-request" onClick={() => {
                                 setChatActionMatch(match.id);
-                                setChatActionDraft("Hello, I'd like to connect with you on AURACLE. I would like to discuss the opportunity I mentioned. Would you be open to chatting?");
+                                setChatActionError("");
+                                setChatActionDraft("Hello, I'd like to connect with you on AURACLE. I believe there may be a potential opportunity worth discussing. Would you be open to a conversation?");
                               }}>Send message request <ArrowUpRight size={14} /></button>
                             )}
                           </div>
