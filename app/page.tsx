@@ -16,11 +16,6 @@ const suggestions = [
 ];
 const followUps = ["What details should I provide?", "Help me clarify what I need", "What should happen next?"];
 
-function titleFrom(text: string) {
-  const clean = text.replace(/\s+/g, " ").trim();
-  return clean.length > 42 ? clean.slice(0, 39) + "…" : clean || "New conversation";
-}
-
 export default function Home() {
   const [draft, setDraft] = useState("");
   const [showIntelligence, setShowIntelligence] = useState(false);
@@ -92,7 +87,7 @@ export default function Home() {
             <span className="breadcrumb">AURACLE <span>/</span> <strong>{active?.title ?? "New conversation"}</strong></span>
           </div>
           <div className="topbar-actions">
-            {!authenticated && <a className="intelligence-trigger" href="/login">Sign in / Create account</a>}
+            {!authenticated && !loading && !conversationError && <a className="intelligence-trigger" href="/login">Sign in / Create account</a>}
             {authenticated && <span className="local-save"><Check size={13} /> Saved to your account</span>}
             <button className="intelligence-trigger" onClick={() => setShowIntelligence(true)}><Sparkles size={15} /><span>My intelligence</span></button>
             <button className="avatar top-avatar" aria-label="Open personal intelligence" onClick={() => setShowIntelligence(true)}>A</button>
@@ -101,7 +96,7 @@ export default function Home() {
 
         <div className={`conversation ${hasMessages ? "conversation-active" : ""}`}>
           {conversationError && <div className="engine-notice" role="alert"><ShieldCheck size={15} /><div><strong>Conversation storage issue</strong><p>{conversationError}</p></div></div>}
-          {!authenticated && <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to save your conversations.</strong><p>Your messages will be stored securely in your AURACLE account, not just on this device. <a href="/login">Sign in or create an account</a>.</p></div></div>}
+          {!authenticated && !loading && !conversationError && <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to save your conversations.</strong><p>Your messages will be stored securely in your AURACLE account, not just on this device. <a href="/login">Sign in or create an account</a>.</p></div></div>}
           {loading ? <div className="engine-notice"><Sparkles size={15} /><div><strong>Loading your conversations…</strong></div></div> : !hasMessages ? (
             <div className="welcome">
               <div className="welcome-orb"><Sparkles size={23} /></div>
