@@ -1,7 +1,7 @@
 # AURACLE AI Runtime — Implementation Baseline
 
 **Version:** 0.4.0  
-**Status:** Authenticated conversation storage and Groq-backed assistant replies are connected. Private person-fact and opportunity-draft persistence is deployed, with an authenticated API, validated extraction of private opportunity drafts from user-authored conversation statements, and a My Intelligence read UI. Owner decision controls, candidate discovery, Fair Opportunity execution, messaging, and token streaming remain future work.  
+**Status:** Authenticated conversation storage and Groq-backed assistant replies are connected. Private person-fact and opportunity-draft persistence is deployed, with an authenticated API, validated extraction of private opportunity drafts from user-authored conversation statements, and a My Intelligence read UI. Owner fact correction, candidate discovery, Fair Opportunity execution, messaging, and token streaming remain future work. Proposed facts and drafts now have explicit owner decision controls.  
 **Related:** [AI-CONSTITUTION.md](AI-CONSTITUTION.md), [AI-TOOL-CONTRACTS.md](AI-TOOL-CONTRACTS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [Person Intelligence and Opportunity Understanding](docs/PERSON-INTELLIGENCE-AND-OPPORTUNITY.md)
 
 ## What exists in code
