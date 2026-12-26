@@ -101,3 +101,16 @@ Do not use the service-role client for ordinary reads. If privileged writes are 
 7. Connect draft confirmation to discovery only after catalogue, candidate eligibility, and Fair Opportunity services exist.
 
 No matching, public profile, or transaction capability is implied by this layer.
+
+## 10. Implemented foundation (2026-12-26)
+
+The first persistence layer is now deployed to the Auracle Supabase project as migration
+`20261226095753_person_intelligence_and_opportunity_drafts`.
+
+- `person_fact_records` stores private, provenance-linked fact proposals with an allowlisted fact key, source conversation/message, purpose, epistemic status, lifecycle status, and expiry metadata.
+- `opportunity_drafts` stores private structured requests/offers, requirements, unknowns, relationship type, compensation state, remote/location mode, and time expectations.
+- Both tables have RLS enabled. Authenticated users receive SELECT only, scoped through `person_accounts`; browser roles cannot insert, update, or delete these records directly.
+- The server-only `/api/intelligence` route reads through the authenticated RLS client and writes only after deriving the person identity from the session and verifying ownership of the source conversation. Fact proposals must cite an actual user-authored message. Proposed facts are always private and cannot be marked confirmed or independently verified by the request.
+- The My Intelligence drawer now reads and displays saved facts and opportunity drafts from this API.
+
+Still not implemented: automatic extraction from conversation turns, fact confirmation/correction/withdrawal controls, opportunity owner-confirmation controls, candidate search, Fair Opportunity accounting, and message requests. No candidate search is performed by this foundation.
