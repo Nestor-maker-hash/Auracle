@@ -23,7 +23,7 @@ export default function Home() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const {
     conversations, activeId, setActiveId, active, messages, authenticated,
-    loading, error: conversationError, startConversation, sendMessage: persistMessage,
+    loading, sending, error: conversationError, startConversation, sendMessage: persistMessage,
     deleteConversation,
   } = usePersistentConversations();
   const recent = useMemo(() => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt), [conversations]);
@@ -114,14 +114,14 @@ export default function Home() {
             </div>
           ) : (
             <div className="message-list">
-              <div className="assistant-intro"><div className="mini-orb"><Sparkles size={15} /></div><span>AURACLE</span><span className="response-tag">Conversation workspace</span></div>
+              <div className="assistant-intro"><div className="mini-orb"><Sparkles size={15} /></div><span>AURACLE</span><span className="response-tag">AI conversation</span></div>
               {messages.map((message) => (
                 <div className={`message-row ${message.role}`} key={message.id}>
                   {message.role === "assistant" && <div className="message-avatar"><Sparkles size={14} /></div>}
                   <div className="message-bubble">{message.text}<span className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></div>
                 </div>
               ))}
-              <div className="engine-notice"><Sparkles size={15} /><div><strong>Your conversation is saved to your account.</strong><p>The live AURACLE reasoning and matching engine is the next connection. Messages are not being sent to an AI service yet.</p></div></div>
+              {sending && <div className="message-row assistant"><div className="message-avatar"><Sparkles size={14} /></div><div className="message-bubble">AURACLE is thinking…</div></div>}
               <div className="followup-area"><span className="followup-label">KEEP GOING</span><div className="followup-chips">{followUps.map((item) => <button key={item} onClick={() => sendMessage(undefined, item)}>{item}<ArrowUpRight size={13} /></button>)}</div></div>
             </div>
           )}
@@ -132,7 +132,7 @@ export default function Home() {
             <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder="Tell AURACLE what you're looking for..." rows={2} aria-label="Message AURACLE" />
             <div className="composer-bottom">
               <div className="composer-tools"><button type="button" className="tool-button" title="Add context" aria-label="Add context"><Plus size={17} /></button><span className="composer-hint">Be as specific or as open-ended as you like.</span></div>
-              <div className="composer-submit"><button type="button" className="voice-button" aria-label="Voice input (coming later)"><AudioLines size={17} /></button><button type="submit" className="send-button" disabled={!draft.trim()} aria-label="Send message"><ArrowUp size={18} /></button></div>
+              <div className="composer-submit"><button type="button" className="voice-button" aria-label="Voice input (coming later)"><AudioLines size={17} /></button><button type="submit" className="send-button" disabled={!draft.trim() || sending} aria-label="Send message"><ArrowUp size={18} /></button></div>
             </div>
           </form>
           <p className="disclaimer">AURACLE can make mistakes. You stay in control of every important action.</p>
