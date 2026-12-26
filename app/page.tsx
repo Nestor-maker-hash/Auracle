@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { usePersistentConversations } from "@/lib/conversations/use-persistent-conversations";
 import type { FormEvent } from "react";
 import {
   ArrowUp, ArrowUpRight, AudioLines, BriefcaseBusiness, Check, ChevronDown,
@@ -11,7 +12,6 @@ import {
 type Message = { id: string; role: "assistant" | "user"; text: string; createdAt: number };
 type Conversation = { id: string; title: string; messages: Message[]; updatedAt: number };
 
-const STORAGE_KEY = "auracle.conversations.v1";
 const suggestions = [
   { icon: BriefcaseBusiness, title: "Find a supplier", detail: "Source products and services" },
   { icon: UserRound, title: "Find someone", detail: "Discover people with the right skills" },
@@ -25,84 +25,39 @@ function makeId() {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 function currentTimestamp() { return Date.now(); }
-function makeConversation(): Conversation {
-  return { id: makeId(), title: "New conversation", messages: [], updatedAt: Date.now() };
-}
 function titleFrom(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > 42 ? clean.slice(0, 39) + "…" : clean || "New conversation";
 }
 
 export default function Home() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeId, setActiveId] = useState("");
   const [draft, setDraft] = useState("");
   const [showIntelligence, setShowIntelligence] = useState(false);
   const [showDiscover, setShowDiscover] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    const hydration = window.setTimeout(() => {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved) as Conversation[];
-          if (Array.isArray(parsed)) {
-            setConversations(parsed);
-            if (parsed.length) setActiveId([...parsed].sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
-          }
-        }
-      } catch {
-        // A damaged local history should not prevent a new conversation.
-      }
-      setReady(true);
-    }, 0);
-
-    return () => window.clearTimeout(hydration);
-  }, []);
-
-  useEffect(() => {
-    if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
-  }, [conversations, ready]);
-
-  const active = conversations.find((item) => item.id === activeId);
-  const messages = active?.messages ?? [];
+  const {
+    conversations, activeId, setActiveId, active, messages, authenticated,
+    loading, error: conversationError, startConversation, sendMessage: persistMessage,
+    deleteConversation,
+  } = usePersistentConversations();
   const recent = useMemo(() => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt), [conversations]);
 
-  function startConversation() {
-    const next = makeConversation();
-    setConversations((current) => [next, ...current]);
-    setActiveId(next.id);
+  function handleStartConversation() {
+    startConversation();
     setDraft("");
     setMobileMenu(false);
   }
 
-  function sendMessage(event?: FormEvent<HTMLFormElement>, value?: string) {
+  async function sendMessage(event?: FormEvent<HTMLFormElement>, value?: string) {
     event?.preventDefault();
     const text = (value ?? draft).trim();
     if (!text) return;
-    const now = currentTimestamp();
-    const message: Message = { id: makeId(), role: "user", text, createdAt: now };
-    if (!active) {
-      const next: Conversation = { id: makeId(), title: titleFrom(text), messages: [message], updatedAt: now };
-      setConversations((current) => [next, ...current]);
-      setActiveId(next.id);
-    } else {
-      setConversations((current) => current.map((item) => item.id === active.id
-        ? { ...item, title: item.messages.length ? item.title : titleFrom(text), messages: [...item.messages, message], updatedAt: now }
-        : item));
-    }
-    setDraft("");
-  }
-
-  function deleteConversation(id: string) {
-    const remaining = conversations.filter((item) => item.id !== id);
-    setConversations(remaining);
-    if (activeId === id) setActiveId(remaining[0]?.id ?? "");
+    const saved = await persistMessage(text);
+    if (saved) setDraft("");
   }
 
   const hasMessages = messages.length > 0;
+
 
   return (
     <main className="app-shell">
@@ -112,7 +67,7 @@ export default function Home() {
           <span className="brand-name">auracle</span>
           <button className="icon-button mobile-close" aria-label="Close menu" onClick={() => setMobileMenu(false)}><X size={18} /></button>
         </div>
-        <button className="new-chat" onClick={startConversation}><Plus size={17} /><span>New conversation</span><span className="shortcut">＋ N</span></button>
+        <button className="new-chat" onClick={handleStartConversation}><Plus size={17} /><span>New conversation</span><span className="shortcut">＋ N</span></button>
         <div className="side-section">
           <p className="side-label">WORKSPACE</p>
           <button className="side-link active" onClick={() => setShowDiscover(false)}><MessageCircle size={17} /><span>Ask AURACLE</span></button>
@@ -127,7 +82,7 @@ export default function Home() {
               <button className="recent-item" onClick={() => { setActiveId(item.id); setMobileMenu(false); }}>
                 <MessageCircle size={15} /><span>{item.title}</span>
               </button>
-              <button className="recent-delete" aria-label={`Delete ${item.title}`} title="Delete conversation" onClick={() => deleteConversation(item.id)}><Trash2 size={13} /></button>
+              <button className="recent-delete" aria-label={`Delete ${item.title}`} title="Delete conversation" onClick={() => void deleteConversation(item.id)}><Trash2 size={13} /></button>
             </div>
           )) : <p className="empty-recent">Your conversations will show up here.</p>}
         </div>
@@ -146,15 +101,17 @@ export default function Home() {
             <span className="breadcrumb">AURACLE <span>/</span> <strong>{active?.title ?? "New conversation"}</strong></span>
           </div>
           <div className="topbar-actions">
-            <a className="intelligence-trigger" href="/login">Sign in / Create account</a>
-            <span className="local-save"><Check size={13} /> Saved on this device</span>
+            {!authenticated && <a className="intelligence-trigger" href="/login">Sign in / Create account</a>}
+            {authenticated && <span className="local-save"><Check size={13} /> Saved to your account</span>}
             <button className="intelligence-trigger" onClick={() => setShowIntelligence(true)}><Sparkles size={15} /><span>My intelligence</span></button>
             <button className="avatar top-avatar" aria-label="Open personal intelligence" onClick={() => setShowIntelligence(true)}>A</button>
           </div>
         </header>
 
         <div className={`conversation ${hasMessages ? "conversation-active" : ""}`}>
-          {!hasMessages ? (
+          {conversationError && <div className="engine-notice" role="alert"><ShieldCheck size={15} /><div><strong>Conversation storage issue</strong><p>{conversationError}</p></div></div>}
+          {!authenticated && <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to save your conversations.</strong><p>Your messages will be stored securely in your AURACLE account, not just on this device. <a href="/login">Sign in or create an account</a>.</p></div></div>}
+          {loading ? <div className="engine-notice"><Sparkles size={15} /><div><strong>Loading your conversations…</strong></div></div> : !hasMessages ? (
             <div className="welcome">
               <div className="welcome-orb"><Sparkles size={23} /></div>
               <p className="eyebrow">A BETTER WAY TO FIND YOUR WAY</p>
@@ -178,7 +135,7 @@ export default function Home() {
                   <div className="message-bubble">{message.text}<span className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></div>
                 </div>
               ))}
-              <div className="engine-notice"><Sparkles size={15} /><div><strong>Your conversation is saved.</strong><p>The live AURACLE reasoning and matching engine is the next connection. Messages are not being sent to an AI service yet.</p></div></div>
+              <div className="engine-notice"><Sparkles size={15} /><div><strong>Your conversation is saved to your account.</strong><p>The live AURACLE reasoning and matching engine is the next connection. Messages are not being sent to an AI service yet.</p></div></div>
               <div className="followup-area"><span className="followup-label">KEEP GOING</span><div className="followup-chips">{followUps.map((item) => <button key={item} onClick={() => sendMessage(undefined, item)}>{item}<ArrowUpRight size={13} /></button>)}</div></div>
             </div>
           )}
