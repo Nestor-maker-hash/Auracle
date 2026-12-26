@@ -41,7 +41,7 @@ export async function GET() {
 
   const [factsResult, opportunitiesResult] = await Promise.all([
     supabase.from("person_fact_records")
-      .select("id,fact_key,fact_value,source_type,source_conversation_id,source_message_id,epistemic_status,purpose,visibility,status,observed_at,confirmed_at,expires_at,created_at,updated_at")
+      .select("id,fact_key,fact_value,source_type,source_conversation_id,source_message_id,epistemic_status,purpose,visibility,status,discoverable,observed_at,confirmed_at,expires_at,created_at,updated_at")
       .eq("person_id", personId)
       .order("created_at", { ascending: false })
       .limit(100),
@@ -278,6 +278,37 @@ export async function PATCH(request: NextRequest) {
       .select("id,fact_key,fact_value,epistemic_status,purpose,status,confirmed_at,updated_at")
       .single();
     if (error || !data) return NextResponse.json({ error: "Unable to apply fact decision." }, { status: 500 });
+    return NextResponse.json({ fact: data });
+  }
+
+  if (body.kind === "fact_discovery") {
+    const factId = typeof body.factId === "string" ? body.factId : "";
+    const discoverable = body.discoverable;
+    if (!UUID.test(factId) || typeof discoverable !== "boolean") {
+      return NextResponse.json({ error: "Invalid discovery preference." }, { status: 400 });
+    }
+
+    const { data: fact } = await supabase.from("person_fact_records")
+      .select("id,status,purpose,epistemic_status")
+      .eq("id", factId)
+      .eq("person_id", personId)
+      .maybeSingle();
+    if (!fact) return NextResponse.json({ error: "Fact not found." }, { status: 404 });
+    if (discoverable && (
+      fact.status !== "confirmed" ||
+      fact.purpose !== "opportunity_matching" ||
+      !["user_confirmed", "independently_verified"].includes(fact.epistemic_status)
+    )) {
+      return NextResponse.json({ error: "Only owner-confirmed opportunity-matching facts can be made discoverable." }, { status: 409 });
+    }
+
+    const { data, error } = await admin.from("person_fact_records")
+      .update({ discoverable })
+      .eq("id", factId)
+      .eq("person_id", personId)
+      .select("id,discoverable")
+      .single();
+    if (error || !data) return NextResponse.json({ error: "Unable to update discovery preference." }, { status: 500 });
     return NextResponse.json({ fact: data });
   }
 
