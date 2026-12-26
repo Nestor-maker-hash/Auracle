@@ -16,7 +16,7 @@ function toMessage(row: StoredMessage): ConversationMessage {
 }
 
 function titleFrom(text: string) {
-  const clean = text.replace(/\\s+/g, " ").trim();
+  const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > 42 ? clean.slice(0, 39) + "…" : clean || "New conversation";
 }
 
