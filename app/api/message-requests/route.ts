@@ -27,7 +27,12 @@ export async function GET() {
   const summaries = new Map((opportunities ?? []).map((item) => [item.id, item]));
   return NextResponse.json({
     requests: (data ?? []).map((item) => ({
-      ...item,
+      id: item.id,
+      message: item.message,
+      status: item.status,
+      created_at: item.created_at,
+      updated_at: item.updated_at,
+      responded_at: item.responded_at,
       opportunity: summaries.get(item.opportunity_id) ?? null,
       direction: item.sender_person_id === personId ? "outgoing" : "incoming",
     })),
