@@ -471,7 +471,7 @@ export default function Home() {
                         <div className="section-heading"><h3>Requests</h3><span>{messageRequests.length}</span></div>
                         {messageRequests.length === 0 ? <div className="discovery-notice">No message requests yet. When someone contacts you through Discovery, their request will appear here.</div> : messageRequests.map((item) => (
                           <article className="inbox-request-card" key={item.id}>
-                            <div className="match-topline"><div><strong>{item.direction === "incoming" ? "Incoming request" : "Request sent"}</strong><p>{item.opportunity?.summary ?? "AURACLE opportunity"}</p></div><span className="row-count">{readableLabel(item.status)}</span></div>
+                            <div className="match-topline"><div><strong>{item.direction === "incoming" ? "Incoming request" : "Request sent"}</strong><p>{item.direction === "outgoing" ? item.opportunity?.summary ?? "Your opportunity" : "Private message request"}</p></div><span className="row-count">{readableLabel(item.status)}</span></div>
                             <p className="request-message">{item.message}</p>
                             {item.direction === "incoming" && item.status === "pending" && <div className="match-actions"><button className="record-action muted" onClick={() => void respondToMessageRequest(item.id, "decline")}>Decline</button><button className="record-action" onClick={() => void respondToMessageRequest(item.id, "accept")}>Accept and open chat</button></div>}
                             {item.direction === "incoming" && item.status === "accepted" && <p className="discovery-note">This request was accepted. The private chat is in Chats below.</p>}
@@ -536,7 +536,7 @@ export default function Home() {
                             <button className="discovery-search" onClick={() => {
                               setActiveMessageMatch(match.id);
                               const opportunity = opportunityDrafts.find((item) => item.id === discoveryOpportunityId);
-                              setMessageRequestDraft(opportunity ? `Hello, I found your AURACLE profile while looking for someone who may fit this opportunity: ${opportunity.summary} Would you be open to discussing it? You can ask questions before deciding.` : "Hello, I found your AURACLE profile while looking for a potential match. Would you be open to discussing an opportunity?");
+                              setMessageRequestDraft("Hello, I'd like to connect with you on AURACLE. I came across your profile and would like to discuss a possible opportunity. Would you be open to chatting?");
                             }}>Send message request</button>
                           )}
                         </article>
