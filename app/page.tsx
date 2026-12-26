@@ -86,16 +86,16 @@ type OpportunityDraft = {
   unknowns: string[];
 };
 
-type PublicProfileDraft = {
+type ProfileFieldEvidence = { field: string; sourceMessageId: string; excerpt: string; basis: string };\ntype PublicProfileDraft = {
   slug: string; display_name: string; headline: string; bio: string; location_label: string;
   experience_summary: string; experience_level: string; availability: string; skills: string[]; interests: string[]; languages: string[];
   services: string[]; products: string[]; work_preferences: string[];
-  portfolio_url: string; website_url: string; is_published: boolean; allow_matching: boolean;
+  portfolio_url: string; website_url: string; is_published: boolean; allow_matching: boolean; profile_field_evidence?: ProfileFieldEvidence[];
 };
 const emptyPublicProfile: PublicProfileDraft = {
   slug: "", display_name: "", headline: "", bio: "", location_label: "", experience_summary: "",
   experience_level: "", availability: "", skills: [], interests: [], languages: [], services: [], products: [], work_preferences: [],
-  portfolio_url: "", website_url: "", is_published: false, allow_matching: false,
+  portfolio_url: "", website_url: "", is_published: false, allow_matching: false, profile_field_evidence: [],
 };
 function parseProfileList(value: string) {
   return value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 40);
@@ -822,6 +822,18 @@ export default function Home() {
               <p className="profile-editor-note">Choose what other members can see. AURACLE can use this published information for matching only when you separately enable matching below.</p>
               {profileLoading ? <p className="record-note">Loading profile…</p> : (
                 <>
+                  {(publicProfile.profile_field_evidence?.length ?? 0) > 0 && (
+                    <div className="profile-evidence-panel">
+                      <strong>Evidence behind this AI draft</strong>
+                      <p className="record-note">These source excerpts are private and visible only to you. They are not published.</p>
+                      {publicProfile.profile_field_evidence?.map((item, index) => (
+                        <div className="profile-evidence-item" key={item.sourceMessageId + "-" + item.field + "-" + index}>
+                          <span>{readableLabel(item.field)}</span>
+                          <q>{item.excerpt}</q>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <label>Display name<input value={publicProfile.display_name} maxLength={100} onChange={(event) => setPublicProfile((p) => ({ ...p, display_name: event.target.value }))} placeholder="How people should know you" /></label>
                   <label>Public profile address<input value={publicProfile.slug} maxLength={48} onChange={(event) => setPublicProfile((p) => ({ ...p, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))} placeholder="your-name" /></label>
                   <label>Headline<input value={publicProfile.headline} maxLength={160} onChange={(event) => setPublicProfile((p) => ({ ...p, headline: event.target.value }))} placeholder="e.g. Frontend developer learning AI integrations" /></label>
