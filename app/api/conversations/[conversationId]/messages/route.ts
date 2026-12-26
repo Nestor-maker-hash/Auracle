@@ -32,7 +32,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
   const { data, error } = await supabase
     .from("conversation_messages")
-    .select("id,role,content,created_at")
+    .select("id,role,content,created_at,action_payload")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true })
     .limit(500);
@@ -440,7 +440,21 @@ export async function POST(request: NextRequest, context: RouteContext) {
         typeof (item as { adjustedScore?: unknown }).adjustedScore === "number")
       .slice(0, 20);
 
-    return NextResponse.json({ message, assistantMessage, discoveryMatches, profileAction }, { status: 201 });
+    const actionPayload = { discoveryMatches, profileAction };
+    const { error: actionSaveError } = await admin.from("conversation_messages")
+      .update({ action_payload: actionPayload })
+      .eq("id", assistantMessage.id)
+      .eq("conversation_id", conversationId);
+    if (actionSaveError) {
+      return NextResponse.json({ message, assistantMessage, discoveryMatches, profileAction, actionPersistenceWarning: true }, { status: 201 });
+    }
+
+    return NextResponse.json({
+      message,
+      assistantMessage: { ...assistantMessage, action_payload: actionPayload },
+      discoveryMatches,
+      profileAction,
+    }, { status: 201 });
   } catch {
     return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
   }
