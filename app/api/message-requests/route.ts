@@ -54,14 +54,16 @@ export async function GET() {
       created_at: item.created_at,
       updated_at: item.updated_at,
       responded_at: item.responded_at,
-      opportunity: summaries.get(item.opportunity_id) ?? null,
+      // The recipient sees only the request itself, never the recruiter's private search context.
+      opportunity: item.sender_person_id === personId ? summaries.get(item.opportunity_id) ?? null : null,
       direction: item.sender_person_id === personId ? "outgoing" : "incoming",
     })),
     threads: (threads ?? []).map((thread) => ({
       id: thread.id,
       created_at: thread.created_at,
       last_message_at: thread.last_message_at,
-      opportunity: summaries.get(thread.opportunity_id) ?? null,
+      // The recruiter (participant one) may see their own opportunity context; the contacted person may not.
+      opportunity: thread.participant_one_person_id === personId ? summaries.get(thread.opportunity_id) ?? null : null,
       last_message: latestByThread.get(thread.id)?.content ?? "",
       last_message_is_mine: latestByThread.get(thread.id)?.sender_person_id === personId,
     })),
