@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,7 +28,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   return (
     <main className="public-profile-page">
-      <header className="public-profile-brand"><a href="/">AURACLE</a><span>PUBLIC PROFILE</span></header>
+      <header className="public-profile-brand"><Link href="/">AURACLE</Link><span>PUBLIC PROFILE</span></header>
       <article className="public-profile-card">
         <p className="eyebrow">AURACLE MEMBER</p>
         <h1>{profile.display_name}</h1>
