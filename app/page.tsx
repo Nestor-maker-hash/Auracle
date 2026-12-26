@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePersistentConversations } from "@/lib/conversations/use-persistent-conversations";
 import type { FormEvent } from "react";
 import {
@@ -16,17 +16,76 @@ const suggestions = [
 ];
 const followUps = ["What details should I provide?", "Help me clarify what I need", "What should happen next?"];
 
+type IntelligenceFact = {
+  id: string;
+  fact_key: string;
+  fact_value: unknown;
+  epistemic_status: string;
+  purpose: string;
+  status: string;
+};
+
+type OpportunityDraft = {
+  id: string;
+  intent_type: string;
+  summary: string;
+  status: string;
+  relationship_type: string | null;
+  compensation_status: string;
+  location_mode: string;
+  weekly_hours: number | null;
+};
+
+function formatFactValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  try { return JSON.stringify(value); } catch { return "Saved detail"; }
+}
+
+function readableLabel(value: string): string {
+  return value.replaceAll("_", " ");
+}
+
 export default function Home() {
   const [draft, setDraft] = useState("");
   const [showIntelligence, setShowIntelligence] = useState(false);
   const [showDiscover, setShowDiscover] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [intelligenceFacts, setIntelligenceFacts] = useState<IntelligenceFact[]>([]);
+  const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
+  const [intelligenceLoading, setIntelligenceLoading] = useState(false);
+  const [intelligenceError, setIntelligenceError] = useState("");
   const {
     conversations, activeId, setActiveId, active, messages, authenticated,
     loading, sending, error: conversationError, startConversation, sendMessage: persistMessage,
     deleteConversation,
   } = usePersistentConversations();
   const recent = useMemo(() => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt), [conversations]);
+
+  useEffect(() => {
+    if (!showIntelligence || !authenticated) return;
+    let cancelled = false;
+    setIntelligenceLoading(true);
+    setIntelligenceError("");
+    fetch("/api/intelligence", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load private intelligence.");
+        return response.json() as Promise<{ facts?: IntelligenceFact[]; opportunities?: OpportunityDraft[] }>;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
+        setOpportunityDrafts(Array.isArray(data.opportunities) ? data.opportunities : []);
+      })
+      .catch(() => {
+        if (!cancelled) setIntelligenceError("Your private intelligence could not be loaded. Please try again.");
+      })
+      .finally(() => {
+        if (!cancelled) setIntelligenceLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [showIntelligence, authenticated]);
 
   function handleStartConversation() {
     startConversation();
@@ -144,8 +203,35 @@ export default function Home() {
           <aside className="intelligence-drawer">
             <div className="drawer-header"><div><p className="eyebrow">YOUR PRIVATE SPACE</p><h2>My intelligence</h2></div><button className="icon-button" onClick={() => setShowIntelligence(false)} aria-label="Close dashboard"><X size={19} /></button></div>
             <div className="drawer-intro"><div className="drawer-orb"><Sparkles size={20} /></div><div><strong>Your evolving picture</strong><p>AURACLE builds an understanding of you over time, with your control.</p></div></div>
-            <div className="intelligence-status"><span className="status-dot" /><span>Your intelligence space is just getting started.</span></div>
-            <div className="intelligence-section"><div className="section-heading"><h3>About you</h3><span>0 facts</span></div><div className="empty-facts"><UserRound size={19} /><strong>Your story starts in conversation.</strong><p>Share what you do, what you know or what you&apos;re working towards. Useful details can be organised here.</p></div></div>
+            <div className="intelligence-status" aria-live="polite">
+              <span className="status-dot" />
+              <span>{intelligenceLoading ? "Loading your private intelligence…" : `${intelligenceFacts.length} facts · ${opportunityDrafts.length} opportunity drafts`}</span>
+            </div>
+            {intelligenceError && <div className="empty-facts" role="alert"><strong>Unable to load intelligence</strong><p>{intelligenceError}</p></div>}
+            <div className="intelligence-section">
+              <div className="section-heading"><h3>About you</h3><span>{intelligenceFacts.length} facts</span></div>
+              {intelligenceFacts.length === 0 ? (
+                <div className="empty-facts"><UserRound size={19} /><strong>Your story starts in conversation.</strong><p>When useful details are proposed and saved, they will appear here for your review.</p></div>
+              ) : intelligenceFacts.map((fact) => (
+                <div className="dashboard-row" key={fact.id}>
+                  <UserRound size={15} />
+                  <span>{readableLabel(fact.fact_key)}: {formatFactValue(fact.fact_value).slice(0, 100)}</span>
+                  <span className="row-count">{fact.status === "proposed" ? "Review" : readableLabel(fact.epistemic_status)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="intelligence-section">
+              <div className="section-heading"><h3>Opportunity drafts</h3><span>{opportunityDrafts.length}</span></div>
+              {opportunityDrafts.length === 0 ? (
+                <div className="empty-facts"><FileText size={19} /><strong>No saved opportunity drafts yet.</strong><p>As AURACLE structures a request or offer, its private draft will appear here.</p></div>
+              ) : opportunityDrafts.map((opportunity) => (
+                <div className="dashboard-row" key={opportunity.id}>
+                  <FileText size={15} />
+                  <span>{opportunity.summary.slice(0, 100)}</span>
+                  <span className="row-count">{readableLabel(opportunity.status)}</span>
+                </div>
+              ))}
+            </div>
             <div className="intelligence-section"><div className="section-heading"><h3>Things you can do</h3></div>
               <div className="dashboard-row"><BriefcaseBusiness size={17} /><span>Skills & experience</span><span className="row-count">—</span></div>
               <div className="dashboard-row"><Globe2 size={17} /><span>Businesses & capabilities</span><span className="row-count">—</span></div>
