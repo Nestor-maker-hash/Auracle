@@ -23,6 +23,17 @@ type IntelligenceFact = {
   epistemic_status: string;
   purpose: string;
   status: string;
+  discoverable: boolean;
+};
+
+type DiscoveryResult = {
+  id: string;
+  label: string;
+  score: number;
+  fairnessAdjustment: number;
+  adjustedScore: number;
+  reasons: string[];
+  unknowns: string[];
 };
 
 type OpportunityDraft = {
@@ -57,6 +68,14 @@ export default function Home() {
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
   const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [intelligenceError, setIntelligenceError] = useState("");
+  const [discoveryResults, setDiscoveryResults] = useState<DiscoveryResult[]>([]);
+  const [discoveryOpportunityId, setDiscoveryOpportunityId] = useState("");
+  const [discoveryLoading, setDiscoveryLoading] = useState(false);
+  const [discoveryError, setDiscoveryError] = useState("");
+  const [activeMessageMatch, setActiveMessageMatch] = useState("");
+  const [messageRequestDraft, setMessageRequestDraft] = useState("");
+  const [sendingRequest, setSendingRequest] = useState(false);
+  const [sentRequestIds, setSentRequestIds] = useState<string[]>([]);
   const {
     conversations, activeId, setActiveId, active, messages, authenticated,
     loading, sending, error: conversationError, startConversation, sendMessage: persistMessage,
@@ -104,7 +123,28 @@ export default function Home() {
     return () => { cancelled = true; };
   }, [showIntelligence, authenticated]);
 
-  async function submitIntelligenceDecision(payload: Record<string, string>) {
+  useEffect(() => {
+    if (!showDiscover || !authenticated) return;
+    let cancelled = false;
+    fetch("/api/intelligence", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load your opportunities.");
+        return response.json() as Promise<{ facts?: IntelligenceFact[]; opportunities?: OpportunityDraft[] }>;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        const opportunities = Array.isArray(data.opportunities) ? data.opportunities : [];
+        setOpportunityDrafts(opportunities);
+        setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
+        setDiscoveryOpportunityId((current) => current || opportunities.find((item) => ["draft_ready", "owner_confirmed"].includes(item.status))?.id || "");
+      })
+      .catch((error) => {
+        if (!cancelled) setDiscoveryError(error instanceof Error ? error.message : "Unable to load opportunities.");
+      });
+    return () => { cancelled = true; };
+  }, [showDiscover, authenticated]);
+
+  async function submitIntelligenceDecision(payload: Record<string, string | boolean>) {
     setIntelligenceError("");
     try {
       const response = await fetch("/api/intelligence", {
@@ -117,6 +157,50 @@ export default function Home() {
       await loadIntelligence();
     } catch (error) {
       setIntelligenceError(error instanceof Error ? error.message : "Unable to save your decision.");
+    }
+  }
+
+  async function searchMatches() {
+    if (!discoveryOpportunityId) return;
+    setDiscoveryLoading(true);
+    setDiscoveryError("");
+    setDiscoveryResults([]);
+    setActiveMessageMatch("");
+    try {
+      const response = await fetch("/api/discover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ opportunityId: discoveryOpportunityId }),
+      });
+      const data = await response.json() as { error?: string; results?: DiscoveryResult[] };
+      if (!response.ok) throw new Error(data.error || "Unable to search for matches.");
+      setDiscoveryResults(Array.isArray(data.results) ? data.results : []);
+      if (!data.results?.length) setDiscoveryError("No eligible, owner-consented matches were found yet. This is not proof that no suitable people exist; more members may need to confirm and share relevant facts.");
+    } catch (error) {
+      setDiscoveryError(error instanceof Error ? error.message : "Unable to search for matches.");
+    } finally {
+      setDiscoveryLoading(false);
+    }
+  }
+
+  async function sendMessageRequest(matchId: string) {
+    setSendingRequest(true);
+    setDiscoveryError("");
+    try {
+      const response = await fetch("/api/message-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matchResultId: matchId, message: messageRequestDraft.trim() }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Unable to send message request.");
+      setSentRequestIds((current) => [...current, matchId]);
+      setActiveMessageMatch("");
+      setMessageRequestDraft("");
+    } catch (error) {
+      setDiscoveryError(error instanceof Error ? error.message : "Unable to send message request.");
+    } finally {
+      setSendingRequest(false);
     }
   }
 
@@ -148,10 +232,9 @@ export default function Home() {
         <button className="new-chat" onClick={handleStartConversation}><Plus size={17} /><span>New conversation</span><span className="shortcut">＋ N</span></button>
         <div className="side-section">
           <p className="side-label">WORKSPACE</p>
-          <button className="side-link active" onClick={() => setShowDiscover(false)}><MessageCircle size={17} /><span>Ask AURACLE</span></button>
+          <button className={`side-link ${!showDiscover ? "active" : ""}`} onClick={() => setShowDiscover(false)}><MessageCircle size={17} /><span>Ask AURACLE</span></button>
           <button className="side-link" onClick={() => { setIntelligenceLoading(true); setShowIntelligence(true); }}><Sparkles size={17} /><span>My intelligence</span></button>
-          <button className={`side-link ${showDiscover ? "selected" : ""}`} onClick={() => setShowDiscover(!showDiscover)}><Compass size={17} /><span>Discover</span></button>
-          {showDiscover && <div className="side-sub">Discoveries will appear here when matching is connected.</div>}
+          <button className={`side-link ${showDiscover ? "active" : ""}`} onClick={() => { setShowDiscover(true); setShowIntelligence(false); }}><Compass size={17} /><span>Discover</span></button>
         </div>
         <div className="side-section recent-section">
           <div className="side-label-row"><p className="side-label">RECENT</p><span className="recent-count">{conversations.length || ""}</span></div>
@@ -187,6 +270,58 @@ export default function Home() {
         </header>
 
         <div className={`conversation ${hasMessages ? "conversation-active" : ""}`}>
+          {showDiscover ? (
+            <div className="discovery-panel">
+              <div className="discovery-heading">
+                <p className="eyebrow">AURACLE DISCOVERY</p>
+                <h1>Find the right people.</h1>
+                <p>Search uses only facts people have confirmed and explicitly made discoverable for opportunity matching.</p>
+              </div>
+              {!authenticated ? <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to discover matches.</strong><p>Discovery is tied to your private AURACLE account.</p></div></div> : (
+                <>
+                  <label className="discovery-label" htmlFor="discovery-opportunity">Choose an opportunity</label>
+                  <select id="discovery-opportunity" className="discovery-select" value={discoveryOpportunityId} onChange={(event) => { setDiscoveryOpportunityId(event.target.value); setDiscoveryResults([]); }}>
+                    <option value="">Select an opportunity</option>
+                    {opportunityDrafts.map((item) => <option key={item.id} value={item.id}>{item.summary.slice(0, 100)} — {readableLabel(item.status)}</option>)}
+                  </select>
+                  {discoveryOpportunityId && !["draft_ready", "owner_confirmed"].includes(opportunityDrafts.find((item) => item.id === discoveryOpportunityId)?.status ?? "") && (
+                    <p className="discovery-note">This opportunity needs more clarification before it can be searched. Review it in My intelligence.</p>
+                  )}
+                  <button className="discovery-search" onClick={() => void searchMatches()} disabled={!discoveryOpportunityId || discoveryLoading || !["draft_ready", "owner_confirmed"].includes(opportunityDrafts.find((item) => item.id === discoveryOpportunityId)?.status ?? "")}>
+                    <Compass size={16} /> {discoveryLoading ? "Searching…" : "Search for matches"}
+                  </button>
+                  {discoveryError && <div className="discovery-notice" role="status">{discoveryError}</div>}
+                  {discoveryResults.length > 0 && (
+                    <div className="discovery-results">
+                      <div className="section-heading"><h3>Potential matches</h3><span>{discoveryResults.length} found</span></div>
+                      {discoveryResults.map((match, index) => (
+                        <article className="match-card" key={match.id}>
+                          <div className="match-topline"><div><strong>Potential match {index + 1}</strong><p>AURACLE member · identity remains private until they accept a request</p></div><span className="match-score">{match.adjustedScore}%</span></div>
+                          <div className="match-score-track"><span style={{ width: `${match.adjustedScore}%` }} /></div>
+                          {match.reasons.length > 0 && <div className="match-reasons"><strong>Why this may fit</strong><ul>{match.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
+                          {match.unknowns.length > 0 && <p className="match-unknowns">Still to confirm: {match.unknowns.join(" · ")}</p>}
+                          {sentRequestIds.includes(match.id) ? <div className="request-sent">Message request sent</div> : activeMessageMatch === match.id ? (
+                            <div className="message-request-editor">
+                              <label htmlFor={`request-${match.id}`}>Review your message</label>
+                              <textarea id={`request-${match.id}`} value={messageRequestDraft} onChange={(event) => setMessageRequestDraft(event.target.value)} rows={4} maxLength={4000} />
+                              <div className="match-actions"><button className="record-action muted" onClick={() => setActiveMessageMatch("")}>Cancel</button><button className="discovery-search" onClick={() => void sendMessageRequest(match.id)} disabled={sendingRequest || !messageRequestDraft.trim()}>{sendingRequest ? "Sending…" : "Send message request"}</button></div>
+                            </div>
+                          ) : (
+                            <button className="discovery-search" onClick={() => {
+                              setActiveMessageMatch(match.id);
+                              const opportunity = opportunityDrafts.find((item) => item.id === discoveryOpportunityId);
+                              setMessageRequestDraft(opportunity ? `Hello, I found your AURACLE profile while looking for someone who may fit this opportunity: ${opportunity.summary} Would you be open to discussing it? You can ask questions before deciding.` : "Hello, I found your AURACLE profile while looking for a potential match. Would you be open to discussing an opportunity?");
+                            }}>Draft message request</button>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+          <>
           {conversationError && <div className="engine-notice" role="alert"><ShieldCheck size={15} /><div><strong>Conversation storage issue</strong><p>{conversationError}</p></div></div>}
           {!authenticated && !loading && !conversationError && <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to save your conversations.</strong><p>Your messages will be stored securely in your AURACLE account, not just on this device. <a href="/login">Sign in or create an account</a>.</p></div></div>}
           {loading ? <div className="engine-notice"><Sparkles size={15} /><div><strong>Loading your conversations…</strong></div></div> : !hasMessages ? (
@@ -217,9 +352,11 @@ export default function Home() {
               <div className="followup-area"><span className="followup-label">KEEP GOING</span><div className="followup-chips">{followUps.map((item) => <button key={item} onClick={() => sendMessage(undefined, item)}>{item}<ArrowUpRight size={13} /></button>)}</div></div>
             </div>
           )}
+          </>
+          )}
         </div>
 
-        <div className="composer-wrap">
+        {!showDiscover && <div className="composer-wrap">
           <form className="composer" onSubmit={sendMessage}>
             <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder="Tell AURACLE what you're looking for..." rows={2} aria-label="Message AURACLE" />
             <div className="composer-bottom">
@@ -228,7 +365,7 @@ export default function Home() {
             </div>
           </form>
           <p className="disclaimer">AURACLE can make mistakes. You stay in control of every important action.</p>
-        </div>
+        </div>}
       </section>
 
       {showIntelligence && (
@@ -259,6 +396,7 @@ export default function Home() {
                     </div>
                   )}
                   {fact.status === "confirmed" && <div className="record-actions"><button className="record-action muted" onClick={() => void submitIntelligenceDecision({ kind: "fact_decision", factId: fact.id, decision: "withdraw" })}>Withdraw fact</button></div>}
+                  {fact.status === "confirmed" && fact.purpose === "opportunity_matching" && <div className="record-actions"><button className={`record-action ${fact.discoverable ? "muted" : ""}`} onClick={() => void submitIntelligenceDecision({ kind: "fact_discovery", factId: fact.id, discoverable: !fact.discoverable })}>{fact.discoverable ? "Stop using for matching" : "Allow matching"}</button></div>}
                 </div>
               ))}
             </div>
