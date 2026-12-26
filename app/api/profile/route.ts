@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 const ARRAY_FIELDS = ["skills", "interests", "languages", "services", "products", "work_preferences"] as const;
 const TEXT_LIMITS = {
   display_name: 100, headline: 160, bio: 3000, location_label: 120,
-  experience_summary: 2000, portfolio_url: 500, website_url: 500,
+  experience_summary: 2000, experience_level: 120, availability: 200, portfolio_url: 500, website_url: 500,
 } as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -35,7 +35,7 @@ export async function GET() {
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
   const admin = createAdminClient();
   const { data, error } = await admin.from("person_public_profiles")
-    .select("slug,display_name,headline,bio,location_label,experience_summary,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at")
     .eq("person_id", personId).maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to load your public profile." }, { status: 500 });
   return NextResponse.json({ profile: data });
@@ -97,7 +97,7 @@ export async function PATCH(request: NextRequest) {
   row.published_at = isPublished ? existing?.published_at ?? new Date().toISOString() : null;
 
   const { data, error } = await admin.from("person_public_profiles").upsert(row, { onConflict: "person_id" })
-    .select("slug,display_name,headline,bio,location_label,experience_summary,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at")
     .single();
   if (error) {
     if (error.code === "23505") return NextResponse.json({ error: "That public profile address is already in use. Choose another." }, { status: 409 });
