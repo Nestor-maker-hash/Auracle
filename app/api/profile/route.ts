@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest) {
 
   const admin = createAdminClient();
   const { data: existing } = await admin.from("person_public_profiles")
-    .select("slug,is_published,published_at")
+    .select("slug,is_published,published_at,display_name")
     .eq("person_id", personId).maybeSingle();
 
   const row: Record<string, unknown> = { person_id: personId };
@@ -75,7 +75,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const displayName = typeof row.display_name === "string" ? row.display_name
-    : typeof body.display_name === "string" ? body.display_name : "";
+    : typeof existing?.display_name === "string" ? existing.display_name : "";
   const requestedSlug = typeof body.slug === "string" ? slugify(body.slug) : "";
   const slug = requestedSlug || existing?.slug || slugify(displayName) || `member-${personId.slice(0, 8)}`;
   if (slug.length < 3) return NextResponse.json({ error: "Choose a profile name with at least three characters." }, { status: 400 });
@@ -89,7 +89,7 @@ export async function PATCH(request: NextRequest) {
 
   const isPublished = typeof body.is_published === "boolean" ? body.is_published : existing?.is_published ?? false;
   const allowMatching = typeof body.allow_matching === "boolean" ? body.allow_matching : false;
-  if (isPublished && !displayName.trim() && !existing) {
+  if (isPublished && !displayName.trim()) {
     return NextResponse.json({ error: "Add a display name before publishing your profile." }, { status: 400 });
   }
   row.is_published = isPublished;
