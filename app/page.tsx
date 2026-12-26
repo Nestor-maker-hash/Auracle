@@ -370,6 +370,8 @@ export default function Home() {
   function handleStartConversation() {
     startConversation();
     setDraft("");
+    setShowDiscover(false);
+    setShowInbox(false);
     setMobileMenu(false);
   }
 
@@ -404,7 +406,7 @@ export default function Home() {
           <div className="side-label-row"><p className="side-label">RECENT</p><span className="recent-count">{conversations.length || ""}</span></div>
           {recent.length ? recent.map((item) => (
             <div className={`recent-wrap ${item.id === activeId ? "recent-active" : ""}`} key={item.id}>
-              <button className="recent-item" onClick={() => { setActiveId(item.id); setMobileMenu(false); }}>
+              <button className="recent-item" onClick={() => { setActiveId(item.id); setShowDiscover(false); setShowInbox(false); setMobileMenu(false); }}>
                 <MessageCircle size={15} /><span>{item.title}</span>
               </button>
               <button className="recent-delete" aria-label={`Delete ${item.title}`} title="Delete conversation" onClick={() => void deleteConversation(item.id)}><Trash2 size={13} /></button>
@@ -423,7 +425,7 @@ export default function Home() {
         <header className="topbar">
           <div className="topbar-left">
             <button className="icon-button menu-trigger" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu size={19} /></button>
-            <span className="breadcrumb">AURACLE <span>/</span> <strong>{active?.title ?? "New conversation"}</strong></span>
+            <span className="breadcrumb">AURACLE <span>/</span> <strong>{showInbox ? "Inbox" : showDiscover ? "Discover" : active?.title ?? "New conversation"}</strong></span>
           </div>
           <div className="topbar-actions">
             {!authenticated && !loading && !conversationError && <a className="intelligence-trigger" href="/login">Sign in / Create account</a>}
