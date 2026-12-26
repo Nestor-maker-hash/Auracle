@@ -35,7 +35,7 @@ export async function GET() {
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
   const admin = createAdminClient();
   const { data, error } = await admin.from("person_public_profiles")
-    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at,profile_field_evidence")
     .eq("person_id", personId).maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to load your public profile." }, { status: 500 });
   return NextResponse.json({ profile: data });
