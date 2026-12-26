@@ -88,7 +88,7 @@ type OpportunityDraft = {
 
 type PublicProfileDraft = {
   slug: string; display_name: string; headline: string; bio: string; location_label: string;
-  experience_summary: string; skills: string[]; interests: string[]; languages: string[];
+  experience_summary: string; experience_level: string; availability: string; skills: string[]; interests: string[]; languages: string[];
   services: string[]; products: string[]; work_preferences: string[];
   portfolio_url: string; website_url: string; is_published: boolean; allow_matching: boolean;
 };
@@ -822,7 +822,9 @@ export default function Home() {
                   <label>Headline<input value={publicProfile.headline} maxLength={160} onChange={(event) => setPublicProfile((p) => ({ ...p, headline: event.target.value }))} placeholder="e.g. Frontend developer learning AI integrations" /></label>
                   <label>About you<textarea value={publicProfile.bio} maxLength={3000} rows={4} onChange={(event) => setPublicProfile((p) => ({ ...p, bio: event.target.value }))} placeholder="Tell people what you do, what matters to you and what you are looking for." /></label>
                   <label>Location or region<input value={publicProfile.location_label} maxLength={120} onChange={(event) => setPublicProfile((p) => ({ ...p, location_label: event.target.value }))} placeholder="City, region or remote" /></label>
+                  <label>Experience level<input value={publicProfile.experience_level} maxLength={120} onChange={(event) => setPublicProfile((p) => ({ ...p, experience_level: event.target.value }))} placeholder="e.g. Beginner, student, experienced professional" /></label>
                   <label>Experience and background<textarea value={publicProfile.experience_summary} maxLength={2000} rows={3} onChange={(event) => setPublicProfile((p) => ({ ...p, experience_summary: event.target.value }))} placeholder="Your experience, projects, learning or practical background" /></label>
+                  <label>Availability<input value={publicProfile.availability} maxLength={200} onChange={(event) => setPublicProfile((p) => ({ ...p, availability: event.target.value }))} placeholder="e.g. Immediately, evenings, 10 hours per week" /></label>
                   <label>Skills<input value={publicProfile.skills.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, skills: parseProfileList(event.target.value) }))} placeholder="JavaScript, design, accounting…" /></label>
                   <label>Interests<input value={publicProfile.interests.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, interests: parseProfileList(event.target.value) }))} placeholder="Education, AI, agriculture…" /></label>
                   <label>Languages<input value={publicProfile.languages.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, languages: parseProfileList(event.target.value) }))} placeholder="English, French…" /></label>
