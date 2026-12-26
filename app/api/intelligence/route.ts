@@ -228,7 +228,11 @@ export async function PATCH(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  if (!isRecord(body) || typeof body.kind !== "string" || typeof body.decision !== "string") {
+  if (
+    !isRecord(body) ||
+    typeof body.kind !== "string" ||
+    (body.kind !== "fact_discovery" && typeof body.decision !== "string")
+  ) {
     return NextResponse.json({ error: "A valid owner decision is required." }, { status: 400 });
   }
 
@@ -236,7 +240,7 @@ export async function PATCH(request: NextRequest) {
 
   if (body.kind === "fact_decision") {
     const factId = typeof body.factId === "string" ? body.factId : "";
-    const decision = body.decision;
+    const decision = typeof body.decision === "string" ? body.decision : "";
     if (!UUID.test(factId) || !["confirm", "reject", "withdraw"].includes(decision)) {
       return NextResponse.json({ error: "Invalid fact decision." }, { status: 400 });
     }
