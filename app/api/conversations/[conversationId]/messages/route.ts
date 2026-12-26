@@ -8,6 +8,7 @@ import { AIToolRegistry } from "@/lib/ai/tool-registry";
 import { AI_CONSTITUTION_VERSION } from "@/lib/ai/policy";
 import type { AIMessage } from "@/lib/ai/types";
 import { extractOpportunityDraft } from "@/lib/intelligence/extract-opportunity";
+import { extractPersonFacts } from "@/lib/intelligence/extract-person-facts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { data: previousRows, error: historyError } = await supabase
     .from("conversation_messages")
-    .select("role,content")
+     .select("id,role,content")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true })
     .limit(29);
@@ -174,7 +175,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
       content,
     ];
 
-    const [extractedDraft, assistantInsert] = await Promise.all([
+    const userSourceMessages = [
+      ...(previousRows ?? []).filter((item) => item.role === "user").map((item) => ({ id: item.id, content: item.content })),
+      { id: message.id, content: message.content },
+    ];
+    const [extractedDraft, extractedFacts, assistantInsert] = await Promise.all([
       extractOpportunityDraft(userStatements, (allKnownOpportunities ?? []).map((item) => ({
         id: item.id,
         intentType: item.intent_type,
@@ -190,6 +195,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         requirements: item.requirements,
         unknowns: item.unknowns,
       }))).catch(() => null),
+      extractPersonFacts(userSourceMessages).catch(() => []),
       admin.from("conversation_messages")
         .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
         .select("id,role,content,created_at")
@@ -199,6 +205,33 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const { data: assistantMessage, error: assistantInsertError } = assistantInsert;
     if (assistantInsertError || !assistantMessage) {
       return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
+    }
+
+    if (extractedFacts.length) {
+      const { data: existingFacts } = await admin.from("person_fact_records")
+        .select("fact_key,fact_value,status")
+        .eq("person_id", personId)
+        .in("status", ["proposed", "confirmed"])
+        .limit(300);
+      const knownValues = new Set((existingFacts ?? []).map((item) => `${item.fact_key}:${JSON.stringify(item.fact_value)}`));
+      for (const fact of extractedFacts) {
+        const key = `${fact.factKey}:${JSON.stringify(fact.value)}`;
+        if (knownValues.has(key)) continue;
+        await admin.from("person_fact_records").insert({
+          person_id: personId,
+          fact_key: fact.factKey,
+          fact_value: fact.value,
+          source_type: "conversation",
+          source_conversation_id: conversationId,
+          source_message_id: fact.sourceMessageId,
+          epistemic_status: "user_stated",
+          purpose: fact.purpose,
+          visibility: "private",
+          status: "proposed",
+          discoverable: false,
+        });
+        knownValues.add(key);
+      }
     }
 
     if (extractedDraft) {
