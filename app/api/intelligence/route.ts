@@ -206,7 +206,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { user, personId } = await getAuthenticatedPerson();
+  const { supabase, user, personId } = await getAuthenticatedPerson();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
 
@@ -229,7 +229,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Invalid fact decision." }, { status: 400 });
     }
 
-    const { data: fact } = await admin.from("person_fact_records")
+    const { data: fact } = await supabase.from("person_fact_records")
       .select("id,status")
       .eq("id", factId)
       .eq("person_id", personId)
@@ -276,7 +276,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Invalid opportunity decision." }, { status: 400 });
     }
 
-    const { data: opportunity } = await admin.from("opportunity_drafts")
+    const { data: opportunity } = await supabase.from("opportunity_drafts")
       .select("id,status")
       .eq("id", opportunityId)
       .eq("person_id", personId)
