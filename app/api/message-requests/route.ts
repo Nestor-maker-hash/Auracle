@@ -1,0 +1,154 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function GET() {
+  const { user, personId } = await getAuthenticatedPerson();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("message_requests")
+    .select("id,opportunity_id,sender_person_id,recipient_person_id,message,status,created_at,updated_at,responded_at")
+    .or(`sender_person_id.eq.${personId},recipient_person_id.eq.${personId}`)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) return NextResponse.json({ error: "Unable to load message requests." }, { status: 500 });
+
+  const opportunityIds = Array.from(new Set((data ?? []).map((item) => item.opportunity_id)));
+  const { data: opportunities } = opportunityIds.length
+    ? await admin.from("opportunity_drafts").select("id,summary,intent_type").in("id", opportunityIds)
+    : { data: [] };
+  const summaries = new Map((opportunities ?? []).map((item) => [item.id, item]));
+  return NextResponse.json({
+    requests: (data ?? []).map((item) => ({
+      ...item,
+      opportunity: summaries.get(item.opportunity_id) ?? null,
+      direction: item.sender_person_id === personId ? "outgoing" : "incoming",
+    })),
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const { user, personId } = await getAuthenticatedPerson();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
+
+  let body: unknown;
+  try { body = await request.json(); } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid message request." }, { status: 400 });
+  const input = body as Record<string, unknown>;
+  const matchResultId = typeof input.matchResultId === "string" ? input.matchResultId : "";
+  const message = typeof input.message === "string" ? input.message.trim() : "";
+  if (!UUID.test(matchResultId) || message.length < 1 || message.length > 4000) {
+    return NextResponse.json({ error: "A match and a 1–4,000 character message are required." }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { data: match } = await admin.from("opportunity_match_results")
+    .select("id,candidate_person_id,run_id")
+    .eq("id", matchResultId)
+    .maybeSingle();
+  if (!match) return NextResponse.json({ error: "This match is no longer available." }, { status: 404 });
+
+  const { data: run } = await admin.from("opportunity_match_runs")
+    .select("id,requester_person_id,opportunity_id")
+    .eq("id", match.run_id)
+    .maybeSingle();
+  if (!run || run.requester_person_id !== personId) {
+    return NextResponse.json({ error: "You cannot contact a person from another account's match run." }, { status: 403 });
+  }
+
+  const { data: opportunity } = await admin.from("opportunity_drafts")
+    .select("id,status")
+    .eq("id", run.opportunity_id)
+    .eq("person_id", personId)
+    .maybeSingle();
+  if (!opportunity || opportunity.status !== "owner_confirmed") {
+    return NextResponse.json({ error: "Confirm the opportunity before sending a message request." }, { status: 409 });
+  }
+
+  const { data: consent } = await admin.from("person_fact_records")
+    .select("id")
+    .eq("person_id", match.candidate_person_id)
+    .eq("discoverable", true)
+    .eq("status", "confirmed")
+    .eq("purpose", "opportunity_matching")
+    .limit(1)
+    .maybeSingle();
+  if (!consent) return NextResponse.json({ error: "This member is no longer available for discovery." }, { status: 409 });
+
+  const { data: created, error } = await admin.from("message_requests").insert({
+    match_result_id: matchResultId,
+    opportunity_id: run.opportunity_id,
+    sender_person_id: personId,
+    recipient_person_id: match.candidate_person_id,
+    message,
+    status: "pending",
+  }).select("id,status,created_at").single();
+  if (error || !created) {
+    if (error?.code === "23505") return NextResponse.json({ error: "A message request has already been sent for this opportunity." }, { status: 409 });
+    return NextResponse.json({ error: "Unable to send this message request." }, { status: 500 });
+  }
+
+  const { error: exposureError } = await admin.from("opportunity_match_exposures").insert({
+    run_id: run.id,
+    match_result_id: matchResultId,
+    opportunity_id: run.opportunity_id,
+    requester_person_id: personId,
+    candidate_person_id: match.candidate_person_id,
+    exposure_type: "message_requested",
+  });
+  if (exposureError) {
+    return NextResponse.json({ error: "The request was created, but opportunity accounting needs attention.", request: created }, { status: 201 });
+  }
+  return NextResponse.json({ request: created }, { status: 201 });
+}
+
+export async function PATCH(request: NextRequest) {
+  const { user, personId } = await getAuthenticatedPerson();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
+
+  let body: unknown;
+  try { body = await request.json(); } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid response." }, { status: 400 });
+  const input = body as Record<string, unknown>;
+  const requestId = typeof input.requestId === "string" ? input.requestId : "";
+  const decision = input.decision;
+  if (!UUID.test(requestId) || !["accept", "decline"].includes(String(decision))) {
+    return NextResponse.json({ error: "A valid message request decision is required." }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { data: messageRequest } = await admin.from("message_requests")
+    .select("id,status,recipient_person_id")
+    .eq("id", requestId)
+    .maybeSingle();
+  if (!messageRequest || messageRequest.recipient_person_id !== personId) {
+    return NextResponse.json({ error: "Incoming message request not found." }, { status: 404 });
+  }
+  if (messageRequest.status !== "pending") {
+    return NextResponse.json({ error: "This message request has already been answered." }, { status: 409 });
+  }
+
+  const status = decision === "accept" ? "accepted" : "declined";
+  const { data, error } = await admin.from("message_requests")
+    .update({ status, responded_at: new Date().toISOString() })
+    .eq("id", requestId)
+    .eq("recipient_person_id", personId)
+    .eq("status", "pending")
+    .select("id,status,responded_at")
+    .single();
+  if (error || !data) return NextResponse.json({ error: "Unable to save your response." }, { status: 500 });
+  return NextResponse.json({ request: data });
+}
