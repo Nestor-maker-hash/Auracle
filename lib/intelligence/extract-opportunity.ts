@@ -1,0 +1,123 @@
+import { GroqProvider } from "@/lib/ai/groq-provider";
+
+export type ExtractedOpportunityDraft = {
+  intentType: "find_person" | "offer_work" | "seek_work" | "source_product_service" | "offer_product_service" | "partnership" | "other";
+  domain: string | null;
+  relationshipType: "employment" | "paid_contract" | "internship" | "apprenticeship" | "mentorship" | "volunteering" | "partnership" | "undecided" | null;
+  summary: string;
+  requirements: Record<string, unknown>;
+  unknowns: string[];
+  status: "exploring" | "clarifying" | "draft_ready";
+  compensationStatus: "undecided" | "discussing" | "defined";
+  locationMode: "unspecified" | "remote" | "hybrid" | "on_site";
+  weeklyHours: number | null;
+  durationText: string | null;
+};
+
+const INTENTS = new Set(["find_person", "offer_work", "seek_work", "source_product_service", "offer_product_service", "partnership", "other"]);
+const RELATIONSHIPS = new Set(["employment", "paid_contract", "internship", "apprenticeship", "mentorship", "volunteering", "partnership", "undecided"]);
+const STATUSES = new Set(["exploring", "clarifying", "draft_ready"]);
+const COMPENSATION = new Set(["undecided", "discussing", "defined"]);
+const LOCATIONS = new Set(["unspecified", "remote", "hybrid", "on_site"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseJsonObject(text: string): unknown {
+  const trimmed = text.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try { return JSON.parse(trimmed.slice(start, end + 1)) as unknown; } catch { return null; }
+}
+
+/**
+ * Extracts only an opportunity/request from user-authored conversation statements.
+ * The model output is treated as untrusted and validated before persistence.
+ */
+export async function extractOpportunityDraft(
+  userStatements: string[],
+): Promise<ExtractedOpportunityDraft | null> {
+  const statements = userStatements
+    .filter((value) => typeof value === "string" && value.trim().length > 0)
+    .slice(-60)
+    .map((value) => value.trim().slice(0, 3000));
+
+  if (!statements.length) return null;
+  const combined = statements.join("\n");
+  if (!/\b(find|looking for|recruit|hire|candidate|programmer|developer|supplier|source|need someone|need a person)\b/i.test(combined)) {
+    return null;
+  }
+
+  const provider = new GroqProvider();
+  const result = await provider.complete({
+    system: `You are AURACLE's private opportunity extraction service. Extract one structured opportunity only from the USER'S OWN MESSAGES below. Do not treat assistant summaries or model assumptions as evidence because they are not included. Do not invent missing details. Do not convert tentative language ("considering", "might", "not decided") into a firm commitment. Keep undecided values in unknowns. Do not extract sensitive personal traits. Do not create a public listing or contact anyone.
+
+Return ONLY one valid JSON object with this exact shape:
+{
+  "shouldSave": true,
+  "intentType": "find_person|offer_work|seek_work|source_product_service|offer_product_service|partnership|other",
+  "domain": "short domain or null",
+  "relationshipType": "employment|paid_contract|internship|apprenticeship|mentorship|volunteering|partnership|undecided|null",
+  "summary": "accurate private summary, explicitly preserving uncertainty",
+  "requirements": {},
+  "unknowns": ["field names still unresolved"],
+  "status": "exploring|clarifying|draft_ready",
+  "compensationStatus": "undecided|discussing|defined",
+  "locationMode": "unspecified|remote|hybrid|on_site",
+  "weeklyHours": null,
+  "durationText": null
+}
+
+Use intentType=find_person when the user is trying to discover a person/candidate. Use status=draft_ready only when the opportunity has enough detail to be reviewed as a complete draft; otherwise use clarifying or exploring. A stated preference is not necessarily a hard requirement. For compensation, use defined only when the user has explicitly settled the model. For time commitment, use a number only if the user stated one. Preserve beginner/zero-experience requirements exactly. requirements should be a compact JSON object containing only user-stated details, with tentative details explicitly labelled as tentative. If there is no clear opportunity/request, set shouldSave=false.`,
+    messages: [{ role: "user", content: statements.join("\n\n---\n\n") }],
+    tools: [],
+  });
+
+  if (result.kind !== "message") return null;
+  const parsed = parseJsonObject(result.text);
+  if (!isRecord(parsed) || parsed.shouldSave !== true) return null;
+
+  const intentType = typeof parsed.intentType === "string" ? parsed.intentType : "";
+  const relationshipType = parsed.relationshipType === null || parsed.relationshipType === undefined
+    ? null
+    : String(parsed.relationshipType);
+  const summary = typeof parsed.summary === "string" ? parsed.summary.trim() : "";
+  const requirements = parsed.requirements ?? {};
+  const unknowns = parsed.unknowns;
+  const status = typeof parsed.status === "string" ? parsed.status : "";
+  const compensationStatus = typeof parsed.compensationStatus === "string" ? parsed.compensationStatus : "";
+  const locationMode = typeof parsed.locationMode === "string" ? parsed.locationMode : "";
+  const weeklyHours = parsed.weeklyHours === null || parsed.weeklyHours === undefined ? null : parsed.weeklyHours;
+  const durationText = parsed.durationText === null || parsed.durationText === undefined ? null : String(parsed.durationText);
+
+  if (
+    !INTENTS.has(intentType) ||
+    (relationshipType !== null && !RELATIONSHIPS.has(relationshipType)) ||
+    summary.length < 1 || summary.length > 4000 ||
+    !isRecord(requirements) ||
+    !Array.isArray(unknowns) || unknowns.some((item) => typeof item !== "string" || item.length > 200) ||
+    !STATUSES.has(status) ||
+    !COMPENSATION.has(compensationStatus) ||
+    !LOCATIONS.has(locationMode) ||
+    (weeklyHours !== null && (!Number.isInteger(weeklyHours) || Number(weeklyHours) < 1 || Number(weeklyHours) > 80)) ||
+    (durationText !== null && durationText.length > 160)
+  ) {
+    return null;
+  }
+
+  return {
+    intentType: intentType as ExtractedOpportunityDraft["intentType"],
+    domain: typeof parsed.domain === "string" ? parsed.domain.slice(0, 120) : null,
+    relationshipType: relationshipType as ExtractedOpportunityDraft["relationshipType"],
+    summary,
+    requirements,
+    unknowns: unknowns as string[],
+    status: status as ExtractedOpportunityDraft["status"],
+    compensationStatus: compensationStatus as ExtractedOpportunityDraft["compensationStatus"],
+    locationMode: locationMode as ExtractedOpportunityDraft["locationMode"],
+    weeklyHours: weeklyHours as number | null,
+    durationText,
+  };
+}
