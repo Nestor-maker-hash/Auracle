@@ -14,12 +14,14 @@ export type ConversationDiscoveryMatch = {
   unknowns: string[];
   contactStatus?: "not_contacted" | "pending" | "accepted" | "declined" | string;
 };
+export type ConversationProfileAction = { status: "saved_private_draft" | "preview_only"; message: string };
 export type ConversationMessage = {
   id: string;
   role: "assistant" | "user";
   text: string;
   createdAt: number;
   discoveryMatches?: ConversationDiscoveryMatch[];
+  profileAction?: ConversationProfileAction;
 };
 export type Conversation = { id: string; title: string; messages: ConversationMessage[]; updatedAt: number };
 
@@ -150,10 +152,11 @@ export function usePersistentConversations() {
         assistantMessage?: StoredMessage;
         aiError?: string;
         discoveryMatches?: ConversationDiscoveryMatch[];
+        profileAction?: ConversationProfileAction | null;
       };
       const saved = toMessage(payload.message);
       const assistant = payload.assistantMessage
-        ? { ...toMessage(payload.assistantMessage), discoveryMatches: payload.discoveryMatches ?? [] }
+        ? { ...toMessage(payload.assistantMessage), discoveryMatches: payload.discoveryMatches ?? [], profileAction: payload.profileAction ?? undefined }
         : null;
       setMessagesByConversation((current) => ({
         ...current,
