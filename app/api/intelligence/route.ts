@@ -318,7 +318,7 @@ export async function PATCH(request: NextRequest) {
 
   if (body.kind === "opportunity_decision") {
     const opportunityId = typeof body.opportunityId === "string" ? body.opportunityId : "";
-    const decision = body.decision;
+    const decision = typeof body.decision === "string" ? body.decision : "";
     if (!UUID.test(opportunityId) || !["confirm", "withdraw", "reopen"].includes(decision)) {
       return NextResponse.json({ error: "Invalid opportunity decision." }, { status: 400 });
     }
