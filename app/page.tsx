@@ -667,7 +667,7 @@ export default function Home() {
               <div className="discovery-heading">
                 <p className="eyebrow">AURACLE DISCOVERY</p>
                 <h1>Find the right people.</h1>
-                <p>Search uses only facts people have confirmed and explicitly made discoverable for opportunity matching.</p>
+                <p>Search uses confirmed, explicitly discoverable facts and published public profile details only when the member separately enables profile matching.</p>
               </div>
               {!authenticated ? <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to discover matches.</strong><p>Discovery is tied to your private AURACLE account.</p></div></div> : (
                 <>
