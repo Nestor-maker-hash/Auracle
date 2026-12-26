@@ -204,3 +204,111 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ error: "Unsupported intelligence proposal." }, { status: 400 });
 }
+
+export async function PATCH(request: NextRequest) {
+  const { user, personId } = await getAuthenticatedPerson();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (!isRecord(body) || typeof body.kind !== "string" || typeof body.decision !== "string") {
+    return NextResponse.json({ error: "A valid owner decision is required." }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+
+  if (body.kind === "fact_decision") {
+    const factId = typeof body.factId === "string" ? body.factId : "";
+    const decision = body.decision;
+    if (!UUID.test(factId) || !["confirm", "reject", "withdraw"].includes(decision)) {
+      return NextResponse.json({ error: "Invalid fact decision." }, { status: 400 });
+    }
+
+    const { data: fact } = await admin.from("person_fact_records")
+      .select("id,status")
+      .eq("id", factId)
+      .eq("person_id", personId)
+      .maybeSingle();
+    if (!fact) return NextResponse.json({ error: "Fact proposal not found." }, { status: 404 });
+
+    let update: Record<string, unknown>;
+    let allowedStatuses: string[];
+    if (decision === "confirm") {
+      if (fact.status !== "proposed") {
+        return NextResponse.json({ error: "Only proposed facts can be confirmed." }, { status: 409 });
+      }
+      update = { status: "confirmed", epistemic_status: "user_confirmed", confirmed_at: new Date().toISOString() };
+      allowedStatuses = ["proposed"];
+    } else if (decision === "reject") {
+      if (fact.status !== "proposed") {
+        return NextResponse.json({ error: "Only proposed facts can be rejected." }, { status: 409 });
+      }
+      update = { status: "rejected", confirmed_at: null };
+      allowedStatuses = ["proposed"];
+    } else {
+      if (!["proposed", "confirmed"].includes(fact.status)) {
+        return NextResponse.json({ error: "This fact can no longer be withdrawn." }, { status: 409 });
+      }
+      update = { status: "withdrawn", confirmed_at: null };
+      allowedStatuses = ["proposed", "confirmed"];
+    }
+
+    const { data, error } = await admin.from("person_fact_records")
+      .update(update)
+      .eq("id", factId)
+      .eq("person_id", personId)
+      .in("status", allowedStatuses)
+      .select("id,fact_key,fact_value,epistemic_status,purpose,status,confirmed_at,updated_at")
+      .single();
+    if (error || !data) return NextResponse.json({ error: "Unable to apply fact decision." }, { status: 500 });
+    return NextResponse.json({ fact: data });
+  }
+
+  if (body.kind === "opportunity_decision") {
+    const opportunityId = typeof body.opportunityId === "string" ? body.opportunityId : "";
+    const decision = body.decision;
+    if (!UUID.test(opportunityId) || !["confirm", "withdraw"].includes(decision)) {
+      return NextResponse.json({ error: "Invalid opportunity decision." }, { status: 400 });
+    }
+
+    const { data: opportunity } = await admin.from("opportunity_drafts")
+      .select("id,status")
+      .eq("id", opportunityId)
+      .eq("person_id", personId)
+      .maybeSingle();
+    if (!opportunity) return NextResponse.json({ error: "Opportunity draft not found." }, { status: 404 });
+
+    let updateStatus: string;
+    let allowedStatuses: string[];
+    if (decision === "confirm") {
+      if (opportunity.status !== "draft_ready") {
+        return NextResponse.json({ error: "This draft still needs clarification before it can be confirmed." }, { status: 409 });
+      }
+      updateStatus = "owner_confirmed";
+      allowedStatuses = ["draft_ready"];
+    } else {
+      if (!["exploring", "clarifying", "draft_ready", "owner_confirmed"].includes(opportunity.status)) {
+        return NextResponse.json({ error: "This opportunity can no longer be withdrawn." }, { status: 409 });
+      }
+      updateStatus = "withdrawn";
+      allowedStatuses = ["exploring", "clarifying", "draft_ready", "owner_confirmed"];
+    }
+
+    const { data, error } = await admin.from("opportunity_drafts")
+      .update({ status: updateStatus })
+      .eq("id", opportunityId)
+      .eq("person_id", personId)
+      .in("status", allowedStatuses)
+      .select("id,intent_type,summary,unknowns,status,updated_at")
+      .single();
+    if (error || !data) return NextResponse.json({ error: "Unable to apply opportunity decision." }, { status: 500 });
+    return NextResponse.json({ opportunity: data });
+  }
+
+  return NextResponse.json({ error: "Unsupported owner decision." }, { status: 400 });
+}
