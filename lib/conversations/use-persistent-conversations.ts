@@ -27,6 +27,7 @@ export function usePersistentConversations() {
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -91,6 +92,7 @@ export function usePersistentConversations() {
       return false;
     }
     setError("");
+    setSending(true);
     try {
       let conversationId = activeId;
       if (!conversationId) {
@@ -116,9 +118,14 @@ export function usePersistentConversations() {
         const payload = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(payload.error ?? "Unable to save your message.");
       }
-      const payload = await response.json() as { message: StoredMessage };
+      const payload = await response.json() as { message: StoredMessage; assistantMessage?: StoredMessage; aiError?: string };
       const saved = toMessage(payload.message);
-      setMessagesByConversation((current) => ({ ...current, [conversationId]: [...(current[conversationId] ?? []), saved] }));
+      const assistant = payload.assistantMessage ? toMessage(payload.assistantMessage) : null;
+      setMessagesByConversation((current) => ({
+        ...current,
+        [conversationId]: [...(current[conversationId] ?? []), saved, ...(assistant ? [assistant] : [])],
+      }));
+      if (payload.aiError) setError("Your message was saved, but AURACLE could not complete a response. Please try again.");
       setConversations((current) => current.map((item) => item.id === conversationId
         ? { ...item, title: item.title === "New conversation" ? titleFrom(content) : item.title, updatedAt: Date.now() }
         : item));
@@ -126,6 +133,8 @@ export function usePersistentConversations() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save your message.");
       return false;
+    } finally {
+      setSending(false);
     }
   }, [activeId, authenticated]);
 
@@ -147,5 +156,5 @@ export function usePersistentConversations() {
     }
   }, [activeId, conversations]);
 
-  return { conversations, activeId, setActiveId, active, messages, authenticated, loading, error, startConversation, sendMessage, deleteConversation, refresh };
+  return { conversations, activeId, setActiveId, active, messages, authenticated, loading, sending, error, startConversation, sendMessage, deleteConversation, refresh };
 }
