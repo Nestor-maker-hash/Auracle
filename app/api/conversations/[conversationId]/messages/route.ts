@@ -273,8 +273,15 @@ export async function POST(request: NextRequest, context: RouteContext) {
             : {}),
         };
         const resolvedUnknowns = new Set<string>();
-        for (const key of Object.keys(mergedRequirements)) resolvedUnknowns.add(key);
-        if (existing?.relationship_type && existing.relationship_type !== "undecided") resolvedUnknowns.add("relationship_type");
+        for (const [key, value] of Object.entries(mergedRequirements)) {
+          const textValue = typeof value === "string" ? value.toLowerCase() : "";
+          const intentionallyOpen = /undecided|not decided|pending|to be determined|after assessing|to be agreed/.test(textValue);
+          if (!intentionallyOpen) resolvedUnknowns.add(key);
+        }
+        if (existing?.relationship_type && existing.relationship_type !== "undecided") {
+          resolvedUnknowns.add("relationship_type");
+          resolvedUnknowns.add("exact_relationship_type");
+        }
         if (existing?.compensation_status === "defined") resolvedUnknowns.add("compensation_amount");
         if (existing?.weekly_hours !== null && existing?.weekly_hours !== undefined) resolvedUnknowns.add("weekly_hours");
         if (existing?.duration_text) resolvedUnknowns.add("duration");
