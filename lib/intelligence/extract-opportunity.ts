@@ -12,6 +12,7 @@ export type ExtractedOpportunityDraft = {
   locationMode: "unspecified" | "remote" | "hybrid" | "on_site";
   weeklyHours: number | null;
   durationText: string | null;
+  relatedOpportunityId: string | null;
 };
 
 const INTENTS = new Set(["find_person", "offer_work", "seek_work", "source_product_service", "offer_product_service", "partnership", "other"]);
@@ -38,6 +39,7 @@ function parseJsonObject(text: string): unknown {
  */
 export async function extractOpportunityDraft(
   userStatements: string[],
+  existingOpportunities: Array<{ id: string; intentType: string; domain: string | null; summary: string }> = [],
 ): Promise<ExtractedOpportunityDraft | null> {
   const statements = userStatements
     .filter((value) => typeof value === "string" && value.trim().length > 0)
@@ -50,6 +52,7 @@ export async function extractOpportunityDraft(
     return null;
   }
 
+  const opportunityContext = existingOpportunities.slice(0, 30).map((item) => ({ id: item.id, intentType: item.intentType, domain: item.domain, summary: item.summary.slice(0, 700) }));
   const provider = new GroqProvider();
   const result = await provider.complete({
     system: `You are AURACLE's private opportunity extraction service. Extract one structured opportunity only from the USER'S OWN MESSAGES below. Do not treat assistant summaries or model assumptions as evidence because they are not included. Do not invent missing details. Do not convert tentative language ("considering", "might", "not decided") into a firm commitment. Keep undecided values in unknowns. Do not extract sensitive personal traits. Do not create a public listing or contact anyone.
@@ -67,10 +70,11 @@ Return ONLY one valid JSON object with this exact shape:
   "compensationStatus": "undecided|discussing|defined",
   "locationMode": "unspecified|remote|hybrid|on_site",
   "weeklyHours": null,
-  "durationText": null
+  "durationText": null,
+  "relatedOpportunityId": null
 }
 
-Use intentType=find_person when the user is trying to discover a person/candidate. Use status=draft_ready only when the opportunity has enough detail to be reviewed as a complete draft; otherwise use clarifying or exploring. A stated preference is not necessarily a hard requirement. For compensation, use defined only when the user has explicitly settled the model. For time commitment, use a number only if the user stated one. Preserve beginner/zero-experience requirements exactly. Do not treat a promise to provide mentorship as proof that the relationship itself is a mentorship placement; relationshipType must remain undecided unless the user explicitly chooses that arrangement. Keep the project's technology stack separate from candidate must-have skills: record it as project_stack unless the user explicitly says candidates must already know those tools. requirements should be a compact JSON object containing only user-stated details, with tentative details explicitly labelled as tentative. If there is no clear opportunity/request, set shouldSave=false.`,
+Use intentType=find_person when the user is trying to discover a person/candidate. Use status=draft_ready only when the opportunity has enough detail to be reviewed as a complete draft; otherwise use clarifying or exploring. A stated preference is not necessarily a hard requirement. For compensation, use defined only when the user has explicitly settled the model. For time commitment, use a number only if the user stated one. Preserve beginner/zero-experience requirements exactly. Do not treat a promise to provide mentorship as proof that the relationship itself is a mentorship placement; relationshipType must remain undecided unless the user explicitly chooses that arrangement. Keep the project's technology stack separate from candidate must-have skills: record it as project_stack unless the user explicitly says candidates must already know those tools. Preserve a selected compensation model separately from whether the amount is decided; when the user says the amount will be settled after assessing candidates, record compensation_model and do not repeatedly ask for an amount. Never invent salary ranges. requirements should contain only user-stated details. If there is no clear opportunity/request, set shouldSave=false.\n\nExisting private opportunities belonging to this person are provided as context. If this discussion clearly continues or clarifies one, set relatedOpportunityId to that exact ID. If it is a different goal, use null. Do not link merely because the same person, project or domain is mentioned. Existing opportunities: ${JSON.stringify(opportunityContext)}`,
     messages: [{ role: "user", content: statements.join("\n\n---\n\n") }],
     tools: [],
   });
@@ -91,6 +95,7 @@ Use intentType=find_person when the user is trying to discover a person/candidat
   const locationMode = typeof parsed.locationMode === "string" ? parsed.locationMode : "";
   const weeklyHours = parsed.weeklyHours === null || parsed.weeklyHours === undefined ? null : parsed.weeklyHours;
   const durationText = parsed.durationText === null || parsed.durationText === undefined ? null : String(parsed.durationText);
+  const relatedOpportunityId = typeof parsed.relatedOpportunityId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.relatedOpportunityId) ? parsed.relatedOpportunityId : null;
 
   if (
     !INTENTS.has(intentType) ||
@@ -119,5 +124,6 @@ Use intentType=find_person when the user is trying to discover a person/candidat
     locationMode: locationMode as ExtractedOpportunityDraft["locationMode"],
     weeklyHours: weeklyHours as number | null,
     durationText,
+    relatedOpportunityId,
   };
 }
