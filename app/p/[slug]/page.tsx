@@ -1,0 +1,49 @@
+import { notFound } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+type PublicProfile = {
+  slug: string; display_name: string; headline: string; bio: string;
+  location_label: string; experience_summary: string; skills: string[];
+  interests: string[]; languages: string[]; services: string[]; products: string[];
+  work_preferences: string[]; portfolio_url: string; website_url: string;
+};
+
+function TagList({ title, items }: { title: string; items: string[] }) {
+  if (!items?.length) return null;
+  return <section className="public-profile-section"><h2>{title}</h2><div className="public-profile-tags">{items.map((item) => <span key={item}>{item}</span>)}</div></section>;
+}
+
+export default async function PublicProfilePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const admin = createAdminClient();
+  const { data } = await admin.from("person_public_profiles")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .eq("slug", slug).eq("is_published", true).maybeSingle();
+  if (!data) notFound();
+  const profile = data as PublicProfile;
+
+  return (
+    <main className="public-profile-page">
+      <header className="public-profile-brand"><a href="/">AURACLE</a><span>PUBLIC PROFILE</span></header>
+      <article className="public-profile-card">
+        <p className="eyebrow">AURACLE MEMBER</p>
+        <h1>{profile.display_name}</h1>
+        {profile.headline && <p className="public-profile-headline">{profile.headline}</p>}
+        {profile.location_label && <p className="public-profile-location">{profile.location_label}</p>}
+        {profile.bio && <section className="public-profile-section"><h2>About</h2><p>{profile.bio}</p></section>}
+        {profile.experience_summary && <section className="public-profile-section"><h2>Experience</h2><p>{profile.experience_summary}</p></section>}
+        <TagList title="Skills" items={profile.skills ?? []} />
+        <TagList title="Interests" items={profile.interests ?? []} />
+        <TagList title="Languages" items={profile.languages ?? []} />
+        <TagList title="Services" items={profile.services ?? []} />
+        <TagList title="Products" items={profile.products ?? []} />
+        <TagList title="Work preferences" items={profile.work_preferences ?? []} />
+        {(profile.portfolio_url || profile.website_url) && <section className="public-profile-section"><h2>Links</h2><div className="public-profile-links">{profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer">Portfolio</a>}{profile.website_url && <a href={profile.website_url} target="_blank" rel="noreferrer">Website</a>}</div></section>}
+        <footer>Shared by this member. AURACLE does not independently verify profile claims.</footer>
+      </article>
+    </main>
+  );
+}
