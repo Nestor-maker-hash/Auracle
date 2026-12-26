@@ -53,7 +53,13 @@ export function usePersistentConversations() {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void refresh();
+    });
+    return () => { cancelled = true; };
+  }, [refresh]);
 
   useEffect(() => {
     if (!authenticated || !activeId || messagesByConversation[activeId]) return;
