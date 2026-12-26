@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string };
 type StoredConversation = { id: string; title: string; created_at: string; updated_at: string };
@@ -128,11 +128,9 @@ export function usePersistentConversations() {
     try {
       const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!response.ok) throw new Error("Unable to delete this conversation.");
-      setConversations((current) => {
-        const remaining = current.filter((item) => item.id !== id);
-        if (activeId === id) setActiveId(remaining[0]?.id ?? "");
-        return remaining;
-      });
+      const remaining = conversations.filter((item) => item.id !== id);
+      setConversations(remaining);
+      if (activeId === id) setActiveId(remaining[0]?.id ?? "");
       setMessagesByConversation((current) => {
         const next = { ...current };
         delete next[id];
@@ -141,7 +139,7 @@ export function usePersistentConversations() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete conversation.");
     }
-  }, [activeId]);
+  }, [activeId, conversations]);
 
   return { conversations, activeId, setActiveId, active, messages, authenticated, loading, error, startConversation, sendMessage, deleteConversation, refresh };
 }
