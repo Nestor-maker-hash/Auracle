@@ -94,7 +94,7 @@ type PublicProfileDraft = {
 };
 const emptyPublicProfile: PublicProfileDraft = {
   slug: "", display_name: "", headline: "", bio: "", location_label: "", experience_summary: "",
-  skills: [], interests: [], languages: [], services: [], products: [], work_preferences: [],
+  experience_level: "", availability: "", skills: [], interests: [], languages: [], services: [], products: [], work_preferences: [],
   portfolio_url: "", website_url: "", is_published: false, allow_matching: false,
 };
 function parseProfileList(value: string) {
