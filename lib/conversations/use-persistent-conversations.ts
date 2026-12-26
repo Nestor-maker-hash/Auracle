@@ -4,7 +4,23 @@ import { useCallback, useEffect, useState } from "react";
 
 type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string };
 type StoredConversation = { id: string; title: string; created_at: string; updated_at: string };
-export type ConversationMessage = { id: string; role: "assistant" | "user"; text: string; createdAt: number };
+export type ConversationDiscoveryMatch = {
+  id: string;
+  label: string;
+  score: number;
+  fairnessAdjustment: number;
+  adjustedScore: number;
+  reasons: string[];
+  unknowns: string[];
+  contactStatus?: "not_contacted" | "pending" | "accepted" | "declined" | string;
+};
+export type ConversationMessage = {
+  id: string;
+  role: "assistant" | "user";
+  text: string;
+  createdAt: number;
+  discoveryMatches?: ConversationDiscoveryMatch[];
+};
 export type Conversation = { id: string; title: string; messages: ConversationMessage[]; updatedAt: number };
 
 function toConversation(row: StoredConversation): Conversation {
@@ -129,9 +145,16 @@ export function usePersistentConversations() {
         const payload = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(payload.error ?? "Unable to save your message.");
       }
-      const payload = await response.json() as { message: StoredMessage; assistantMessage?: StoredMessage; aiError?: string };
+      const payload = await response.json() as {
+        message: StoredMessage;
+        assistantMessage?: StoredMessage;
+        aiError?: string;
+        discoveryMatches?: ConversationDiscoveryMatch[];
+      };
       const saved = toMessage(payload.message);
-      const assistant = payload.assistantMessage ? toMessage(payload.assistantMessage) : null;
+      const assistant = payload.assistantMessage
+        ? { ...toMessage(payload.assistantMessage), discoveryMatches: payload.discoveryMatches ?? [] }
+        : null;
       setMessagesByConversation((current) => ({
         ...current,
         [conversationId]: mergeMessages(
