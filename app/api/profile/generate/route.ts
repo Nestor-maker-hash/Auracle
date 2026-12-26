@@ -115,25 +115,12 @@ Use only statements that clearly describe the authenticated user personally. Do 
     });
   }
 
-  // Preserve existing owner-entered values when the AI has no supported evidence
-  // for a field; generation must not silently erase profile work.
-  const mergedDraft: Record<string, unknown> = { ...draft };
-  if (existing) {
-    for (const [key, value] of Object.entries(mergedDraft)) {
-      const empty = value === "" || (Array.isArray(value) && value.length === 0);
-      const prior = (existing as Record<string, unknown>)[key];
-      if (empty && prior !== null && prior !== undefined && prior !== "" &&
-        !(Array.isArray(prior) && prior.length === 0)) {
-        mergedDraft[key] = prior;
-      }
-    }
-  }
-  const displayName = typeof mergedDraft.display_name === "string" ? mergedDraft.display_name : "";
-  const slug = existing?.slug || displayName.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+  const displayName = typeof draft.display_name === "string" ? draft.display_name : "";
+  const slug = existing?.slug || displayName.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || `member-${personId.slice(0, 8)}`;
   const { error: saveError } = await admin.from("person_public_profiles").upsert({
-    ...mergedDraft,
     person_id: personId,
+    ...draft,
     slug,
     is_published: false,
     allow_matching: false,
@@ -143,7 +130,7 @@ Use only statements that clearly describe the authenticated user personally. Do 
 
   return NextResponse.json({
     status: "saved_private_draft",
-    draft: mergedDraft,
+    draft,
     message: "Your profile has been prepared and saved as a private draft. I excluded opportunity requirements and unsupported skill claims. Nothing has been published and matching remains off.",
   });
 }
