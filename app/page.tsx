@@ -40,7 +40,7 @@ function formatFactValue(value: unknown): string {
   if (typeof value === "string") return value;
   if (value === null || value === undefined) return "—";
   if (typeof value === "number" || typeof value === "boolean") return String(value);
-  try { return JSON.stringify(value); } catch { return "Saved detail"; }
+  try { return JSON.stringify(value) ?? "Saved detail"; } catch { return "Saved detail"; }
 }
 
 function readableLabel(value: string): string {
