@@ -348,6 +348,7 @@ export default function Home() {
                   <button className="discovery-search" onClick={() => void searchMatches()} disabled={!discoveryOpportunityId || discoveryLoading || !["draft_ready", "owner_confirmed"].includes(opportunityDrafts.find((item) => item.id === discoveryOpportunityId)?.status ?? "")}>
                     <Compass size={16} /> {discoveryLoading ? "Searching…" : "Search for matches"}
                   </button>
+                  <p className="discovery-note">Fit scores are ranking aids, not guarantees, endorsements or independent verification. Missing information remains an unknown.</p>
                   {discoveryError && <div className="discovery-notice" role="status">{discoveryError}</div>}
                   {discoveryResults.length > 0 && (
                     <div className="discovery-results">
