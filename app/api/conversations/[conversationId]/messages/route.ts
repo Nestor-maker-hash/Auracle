@@ -117,12 +117,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   registerAIProvider(new GroqProvider());
   const result = await runAssistantTurn(
-    { conversationId, userMessage: content, purpose: "conversation" },
+    { conversationId, userMessage: content, purpose: "assistant" },
     trustedHistory,
     {
       actorPersonId: personId,
       activeOrganisationId: null,
-      purpose: "conversation",
+      purpose: "assistant",
       conversationId,
       constitutionVersion: AI_CONSTITUTION_VERSION,
     },
