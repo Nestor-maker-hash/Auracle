@@ -759,11 +759,11 @@ export default function Home() {
                             {match.contactStatus === "accepted" ? (
                               <button className="record-action" onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}>Open Inbox to continue chat <ArrowUpRight size={14} /></button>
                             ) : match.contactStatus === "pending" ? (
-                              <p className="chat-match-status">Message request already pending · check Inbox.</p>
+                              <button className="record-action" onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}>View pending request <ArrowUpRight size={14} /></button>
                             ) : match.contactStatus === "declined" ? (
-                              <p className="chat-match-status">A previous request was declined. AURACLE will not automatically resend it.</p>
+                              <div><p className="chat-match-status">A previous request was declined. AURACLE will not automatically resend it.</p><button className="record-action muted" onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}>View Inbox <ArrowUpRight size={14} /></button></div>
                             ) : chatActionSentIds.includes(match.id) ? (
-                              <p className="chat-match-status">Message request sent · check Inbox for updates.</p>
+                              <button className="record-action" onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}>View sent request <ArrowUpRight size={14} /></button>
                             ) : chatActionMatch === match.id ? (
                               <div className="chat-match-request-editor">
                                 <label htmlFor={`chat-request-${match.id}`}>Review your message request</label>
