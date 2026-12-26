@@ -9,9 +9,6 @@ import {
   ShieldCheck, Sparkles, UserRound, X, Trash2,
 } from "lucide-react";
 
-type Message = { id: string; role: "assistant" | "user"; text: string; createdAt: number };
-type Conversation = { id: string; title: string; messages: Message[]; updatedAt: number };
-
 const suggestions = [
   { icon: BriefcaseBusiness, title: "Find a supplier", detail: "Source products and services" },
   { icon: UserRound, title: "Find someone", detail: "Discover people with the right skills" },
@@ -19,12 +16,6 @@ const suggestions = [
 ];
 const followUps = ["What details should I provide?", "Help me clarify what I need", "What should happen next?"];
 
-function makeId() {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-function currentTimestamp() { return Date.now(); }
 function titleFrom(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > 42 ? clean.slice(0, 39) + "…" : clean || "New conversation";
