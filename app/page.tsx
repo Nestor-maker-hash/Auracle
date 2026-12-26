@@ -86,6 +86,21 @@ type OpportunityDraft = {
   unknowns: string[];
 };
 
+type PublicProfileDraft = {
+  slug: string; display_name: string; headline: string; bio: string; location_label: string;
+  experience_summary: string; skills: string[]; interests: string[]; languages: string[];
+  services: string[]; products: string[]; work_preferences: string[];
+  portfolio_url: string; website_url: string; is_published: boolean; allow_matching: boolean;
+};
+const emptyPublicProfile: PublicProfileDraft = {
+  slug: "", display_name: "", headline: "", bio: "", location_label: "", experience_summary: "",
+  skills: [], interests: [], languages: [], services: [], products: [], work_preferences: [],
+  portfolio_url: "", website_url: "", is_published: false, allow_matching: false,
+};
+function parseProfileList(value: string) {
+  return value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 40);
+}
+
 function formatFactValue(value: unknown): string {
   if (typeof value === "string") return value;
   if (value === null || value === undefined) return "—";
@@ -108,6 +123,11 @@ export default function Home() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [intelligenceFacts, setIntelligenceFacts] = useState<IntelligenceFact[]>([]);
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
+  const [publicProfile, setPublicProfile] = useState<PublicProfileDraft>(emptyPublicProfile);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileSaved, setProfileSaved] = useState(false);
   const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [intelligenceError, setIntelligenceError] = useState("");
   const [discoveryResults, setDiscoveryResults] = useState<DiscoveryResult[]>([]);
@@ -183,6 +203,47 @@ export default function Home() {
       });
     return () => { cancelled = true; };
   }, [showIntelligence, authenticated]);
+
+  useEffect(() => {
+    if (!showIntelligence || !authenticated) return;
+    let cancelled = false;
+    setProfileLoading(true);
+    fetch("/api/profile", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load your public profile.");
+        return response.json() as Promise<{ profile: PublicProfileDraft | null }>;
+      })
+      .then((data) => {
+        if (!cancelled) setPublicProfile({ ...emptyPublicProfile, ...(data.profile ?? {}) });
+      })
+      .catch(() => {
+        if (!cancelled) setProfileError("Your public profile could not be loaded.");
+      })
+      .finally(() => { if (!cancelled) setProfileLoading(false); });
+    return () => { cancelled = true; };
+  }, [showIntelligence, authenticated]);
+
+  async function savePublicProfile(publish: boolean) {
+    if (profileSaving) return;
+    setProfileSaving(true);
+    setProfileError("");
+    setProfileSaved(false);
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...publicProfile, is_published: publish ? true : publicProfile.is_published }),
+      });
+      const data = await response.json() as { error?: string; profile?: PublicProfileDraft };
+      if (!response.ok || !data.profile) throw new Error(data.error || "Unable to save your profile.");
+      setPublicProfile({ ...emptyPublicProfile, ...data.profile });
+      setProfileSaved(true);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "Unable to save your profile.");
+    } finally {
+      setProfileSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!showDiscover || !authenticated) return;
@@ -751,6 +812,37 @@ export default function Home() {
               <span>{intelligenceLoading ? "Loading your private intelligence…" : `${intelligenceFacts.length} facts · ${opportunityDrafts.length} opportunity drafts`}</span>
             </div>
             {intelligenceError && <div className="empty-facts" role="alert"><strong>Unable to load intelligence</strong><p>{intelligenceError}</p></div>}
+            <div className="intelligence-section public-profile-editor">
+              <div className="section-heading"><h3>Public profile</h3><span>{publicProfile.is_published ? "Published" : "Private draft"}</span></div>
+              <p className="profile-editor-note">Choose what other members can see. AURACLE can use this published information for matching only when you separately enable matching below.</p>
+              {profileLoading ? <p className="record-note">Loading profile…</p> : (
+                <>
+                  <label>Display name<input value={publicProfile.display_name} maxLength={100} onChange={(event) => setPublicProfile((p) => ({ ...p, display_name: event.target.value }))} placeholder="How people should know you" /></label>
+                  <label>Public profile address<input value={publicProfile.slug} maxLength={48} onChange={(event) => setPublicProfile((p) => ({ ...p, slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))} placeholder="your-name" /></label>
+                  <label>Headline<input value={publicProfile.headline} maxLength={160} onChange={(event) => setPublicProfile((p) => ({ ...p, headline: event.target.value }))} placeholder="e.g. Frontend developer learning AI integrations" /></label>
+                  <label>About you<textarea value={publicProfile.bio} maxLength={3000} rows={4} onChange={(event) => setPublicProfile((p) => ({ ...p, bio: event.target.value }))} placeholder="Tell people what you do, what matters to you and what you are looking for." /></label>
+                  <label>Location or region<input value={publicProfile.location_label} maxLength={120} onChange={(event) => setPublicProfile((p) => ({ ...p, location_label: event.target.value }))} placeholder="City, region or remote" /></label>
+                  <label>Experience and background<textarea value={publicProfile.experience_summary} maxLength={2000} rows={3} onChange={(event) => setPublicProfile((p) => ({ ...p, experience_summary: event.target.value }))} placeholder="Your experience, projects, learning or practical background" /></label>
+                  <label>Skills<input value={publicProfile.skills.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, skills: parseProfileList(event.target.value) }))} placeholder="JavaScript, design, accounting…" /></label>
+                  <label>Interests<input value={publicProfile.interests.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, interests: parseProfileList(event.target.value) }))} placeholder="Education, AI, agriculture…" /></label>
+                  <label>Languages<input value={publicProfile.languages.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, languages: parseProfileList(event.target.value) }))} placeholder="English, French…" /></label>
+                  <label>Services offered<input value={publicProfile.services.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, services: parseProfileList(event.target.value) }))} placeholder="Consulting, repairs, development…" /></label>
+                  <label>Products offered<input value={publicProfile.products.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, products: parseProfileList(event.target.value) }))} placeholder="Products you make or sell" /></label>
+                  <label>Work preferences<input value={publicProfile.work_preferences.join(", ")} onChange={(event) => setPublicProfile((p) => ({ ...p, work_preferences: parseProfileList(event.target.value) }))} placeholder="Remote, part-time, project-based…" /></label>
+                  <label>Portfolio link<input value={publicProfile.portfolio_url} maxLength={500} onChange={(event) => setPublicProfile((p) => ({ ...p, portfolio_url: event.target.value }))} placeholder="https://…" /></label>
+                  <label>Website link<input value={publicProfile.website_url} maxLength={500} onChange={(event) => setPublicProfile((p) => ({ ...p, website_url: event.target.value }))} placeholder="https://…" /></label>
+                  <label className="profile-matching-toggle"><input type="checkbox" checked={publicProfile.allow_matching} onChange={(event) => setPublicProfile((p) => ({ ...p, allow_matching: event.target.checked }))} /> Allow AURACLE to use this public profile for opportunity matching</label>
+                  {profileError && <p className="profile-editor-error" role="alert">{profileError}</p>}
+                  {profileSaved && <p className="profile-editor-success">Profile saved.</p>}
+                  <div className="record-actions profile-editor-actions">
+                    <button className="record-action muted" onClick={() => void savePublicProfile(false)} disabled={profileSaving}>{profileSaving ? "Saving…" : "Save draft"}</button>
+                    <button className="record-action" onClick={() => void savePublicProfile(true)} disabled={profileSaving || !publicProfile.display_name.trim()}>{profileSaving ? "Saving…" : publicProfile.is_published ? "Update public profile" : "Publish profile"}</button>
+                    {publicProfile.is_published && publicProfile.slug && <a className="record-action" href={`/p/${publicProfile.slug}`} target="_blank" rel="noreferrer">View profile</a>}
+                  </div>
+                  <p className="record-note">Publishing makes only the fields above public. It does not publish conversations, private intelligence, contact details or opportunity drafts.</p>
+                </>
+              )}
+            </div>
             <div className="intelligence-section">
               <div className="section-heading"><h3>About you</h3><span>{intelligenceFacts.length} facts</span></div>
               {intelligenceFacts.length === 0 ? (
