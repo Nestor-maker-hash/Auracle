@@ -33,8 +33,8 @@ export async function extractPersonFacts(messages: UserSourceMessage[]): Promise
     .slice(-60)
     .map((item) => ({ id: item.id, content: item.content.trim().slice(0, 3000) }));
   if (!sources.length) return [];
-  const combined = sources.map((item) => item.content).join("\\n");
-  if (!/\\b(i am|i'm|my |i have|i can|i work|i offer|i sell|i speak|available|based in|work remotely|my experience|my skills|my goals)\\b/i.test(combined)) {
+  const combined = sources.map((item) => item.content).join("\n");
+  if (!/\b(i am|i'm|my |i have|i can|i work|i offer|i sell|i speak|available|based in|work remotely|my experience|my skills|my goals)\b/i.test(combined)) {
     return [];
   }
 
