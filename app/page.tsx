@@ -5,7 +5,7 @@ import { usePersistentConversations } from "@/lib/conversations/use-persistent-c
 import type { FormEvent } from "react";
 import {
   ArrowUp, ArrowUpRight, AudioLines, BriefcaseBusiness, Check, ChevronDown,
-  Compass, FileText, Globe2, Menu, MessageCircle, Plus,
+  Compass, FileText, Globe2, Inbox, Menu, MessageCircle, Plus,
   ShieldCheck, Sparkles, UserRound, X, Trash2,
 } from "lucide-react";
 
@@ -24,6 +24,15 @@ type IntelligenceFact = {
   purpose: string;
   status: string;
   discoverable: boolean;
+};
+
+type MessageRequest = {
+  id: string;
+  message: string;
+  status: string;
+  direction: "incoming" | "outgoing";
+  created_at: string;
+  opportunity: { summary: string; intent_type: string } | null;
 };
 
 type DiscoveryResult = {
@@ -76,6 +85,9 @@ export default function Home() {
   const [messageRequestDraft, setMessageRequestDraft] = useState("");
   const [sendingRequest, setSendingRequest] = useState(false);
   const [sentRequestIds, setSentRequestIds] = useState<string[]>([]);
+  const [showRequests, setShowRequests] = useState(false);
+  const [messageRequests, setMessageRequests] = useState<MessageRequest[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
   const {
     conversations, activeId, setActiveId, active, messages, authenticated,
     loading, sending, error: conversationError, startConversation, sendMessage: persistMessage,
@@ -183,6 +195,38 @@ export default function Home() {
     }
   }
 
+  async function loadMessageRequests() {
+    setRequestsLoading(true);
+    setDiscoveryError("");
+    try {
+      const response = await fetch("/api/message-requests", { cache: "no-store" });
+      const data = await response.json() as { error?: string; requests?: MessageRequest[] };
+      if (!response.ok) throw new Error(data.error || "Unable to load message requests.");
+      setMessageRequests(Array.isArray(data.requests) ? data.requests : []);
+      setShowRequests(true);
+    } catch (error) {
+      setDiscoveryError(error instanceof Error ? error.message : "Unable to load message requests.");
+    } finally {
+      setRequestsLoading(false);
+    }
+  }
+
+  async function respondToMessageRequest(requestId: string, decision: "accept" | "decline") {
+    setDiscoveryError("");
+    try {
+      const response = await fetch("/api/message-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId, decision }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Unable to respond to this request.");
+      await loadMessageRequests();
+    } catch (error) {
+      setDiscoveryError(error instanceof Error ? error.message : "Unable to respond to this request.");
+    }
+  }
+
   async function sendMessageRequest(matchId: string) {
     setSendingRequest(true);
     setDiscoveryError("");
@@ -276,9 +320,23 @@ export default function Home() {
                 <p className="eyebrow">AURACLE DISCOVERY</p>
                 <h1>Find the right people.</h1>
                 <p>Search uses only facts people have confirmed and explicitly made discoverable for opportunity matching.</p>
+                <button className="request-inbox-button" onClick={() => showRequests ? setShowRequests(false) : void loadMessageRequests()}><Inbox size={15} /> {showRequests ? "Back to discovery" : requestsLoading ? "Loading requests…" : "Message requests"}</button>
               </div>
               {!authenticated ? <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to discover matches.</strong><p>Discovery is tied to your private AURACLE account.</p></div></div> : (
                 <>
+                  {showRequests ? (
+                    <div className="discovery-results">
+                      <div className="section-heading"><h3>Message requests</h3><span>{messageRequests.length}</span></div>
+                      {messageRequests.length === 0 ? <div className="discovery-notice">You have no incoming or outgoing message requests yet.</div> : messageRequests.map((item) => (
+                        <article className="match-card" key={item.id}>
+                          <div className="match-topline"><div><strong>{item.direction === "incoming" ? "Incoming request" : "Outgoing request"}</strong><p>{item.opportunity?.summary ?? "AURACLE opportunity"}</p></div><span className="row-count">{readableLabel(item.status)}</span></div>
+                          <p className="request-message">{item.message}</p>
+                          {item.direction === "incoming" && item.status === "pending" && <div className="match-actions"><button className="record-action muted" onClick={() => void respondToMessageRequest(item.id, "decline")}>Decline</button><button className="record-action" onClick={() => void respondToMessageRequest(item.id, "accept")}>Accept request</button></div>}
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <>
                   <label className="discovery-label" htmlFor="discovery-opportunity">Choose an opportunity</label>
                   <select id="discovery-opportunity" className="discovery-select" value={discoveryOpportunityId} onChange={(event) => { setDiscoveryOpportunityId(event.target.value); setDiscoveryResults([]); }}>
                     <option value="">Select an opportunity</option>
@@ -296,7 +354,7 @@ export default function Home() {
                       <div className="section-heading"><h3>Potential matches</h3><span>{discoveryResults.length} found</span></div>
                       {discoveryResults.map((match, index) => (
                         <article className="match-card" key={match.id}>
-                          <div className="match-topline"><div><strong>Potential match {index + 1}</strong><p>AURACLE member · identity remains private until they accept a request</p></div><span className="match-score">{match.adjustedScore}%</span></div>
+                          <div className="match-topline"><div><strong>Potential match {index + 1}</strong><p>AURACLE member · identity is not shown in discovery results</p></div><span className="match-score">{match.adjustedScore}%</span></div>
                           <div className="match-score-track"><span style={{ width: `${match.adjustedScore}%` }} /></div>
                           {match.reasons.length > 0 && <div className="match-reasons"><strong>Why this may fit</strong><ul>{match.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
                           {match.unknowns.length > 0 && <p className="match-unknowns">Still to confirm: {match.unknowns.join(" · ")}</p>}
@@ -318,6 +376,8 @@ export default function Home() {
                         </article>
                       ))}
                     </div>
+                  )}
+                    </>
                   )}
                 </>
               )}
