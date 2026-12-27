@@ -914,6 +914,7 @@ export default function Home() {
                 {publicProfile.private_draft.profile.skills?.length ? <div className="dashboard-row"><strong>Skills</strong><span>{publicProfile.private_draft.profile.skills.join(", ")}</span></div> : null}
                 {publicProfile.private_draft.profile.services?.length ? <div className="dashboard-row"><strong>Services</strong><span>{publicProfile.private_draft.profile.services.join(", ")}</span></div> : null}
                 {publicProfile.private_draft.evidence?.length > 0 && <p className="record-note">{publicProfile.private_draft.evidence.length} source evidence items saved privately.</p>}
+                <div className="record-actions"><button className="record-action" onClick={() => setPublicProfile((current) => ({ ...current, ...publicProfile.private_draft!.profile }))}>Load draft into editor</button></div>
               </div>
             )}
             <div className="intelligence-section public-profile-editor">
