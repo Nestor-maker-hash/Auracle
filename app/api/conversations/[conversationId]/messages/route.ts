@@ -454,7 +454,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         displayName: string; aboutMe: string; genderIdentity: string; heightCm: number | null;
         heightDescription: string; appearanceDescription: string; relationshipIntent: string;
         location: string; publicProfileUrl: string | null; score: number;
-        matchedCriteria: string[]; unknowns: string[];
+        matchedCriteria: string[]; unknowns: string[]; conflicts: string[];
       } => !!item && typeof item === "object" &&
         typeof (item as { displayName?: unknown }).displayName === "string" &&
         typeof (item as { score?: unknown }).score === "number")
