@@ -82,7 +82,8 @@ export async function PATCH(request: NextRequest) {
   const aboutMe = cleanText(body.about_me, 1200);
   const genderIdentity = cleanText(body.gender_identity, 100);
   const relationshipIntent = cleanText(body.relationship_intent, 120);
-  const heightDescription = cleanText(body.height_description, 100);\n  const appearance = cleanText(body.appearance_description, 500);
+  const heightDescription = cleanText(body.height_description, 100);
+  const appearance = cleanText(body.appearance_description, 500);
   const location = cleanText(body.location_label, 120);
   const preferredAppearance = cleanText(body.preferred_appearance_description, 300);
   const preferredLocation = cleanText(body.preferred_location_label, 120);
@@ -110,6 +111,7 @@ export async function PATCH(request: NextRequest) {
     gender_identity: genderIdentity,
     relationship_intent: relationshipIntent,
     height_cm: height,
+    height_description: heightDescription,
     appearance_description: appearance,
     location_label: location,
     seeking_gender_identities: seekingGenderIdentities,
@@ -123,7 +125,7 @@ export async function PATCH(request: NextRequest) {
   };
   const { data, error } = await admin.from("relationship_discovery_profiles")
     .upsert(row, { onConflict: "person_id" })
-    .select("discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm,preferred_appearance_description,preferred_location_label,consented_at")
+    .select("discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,height_description,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm,preferred_appearance_description,preferred_location_label,consented_at")
     .single();
   if (error || !data) return NextResponse.json({ error: "Unable to save relationship discovery settings." }, { status: 500 });
   return NextResponse.json({ profile: data });
@@ -138,7 +140,8 @@ export async function POST(request: NextRequest) {
   if (!isRecord(body)) return NextResponse.json({ error: "A relationship search is required." }, { status: 400 });
 
   const genderIdentity = cleanText(body.genderIdentity ?? "", 100);
-  const heightDescription = cleanText(body.heightDescription ?? "", 100);\n  const appearance = cleanText(body.appearance ?? "", 200);
+  const heightDescription = cleanText(body.heightDescription ?? "", 100);
+  const appearance = cleanText(body.appearance ?? "", 200);
   const relationshipIntent = cleanText(body.relationshipIntent ?? "", 120);
   const location = cleanText(body.location ?? "", 120);
   const minHeight = body.minHeightCm === undefined || body.minHeightCm === null ? null : Number(body.minHeightCm);
@@ -154,19 +157,13 @@ export async function POST(request: NextRequest) {
     .eq("person_id", personId).maybeSingle();
 
   const { data: candidates, error } = await admin.from("relationship_discovery_profiles")
-    .select("person_id,discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm")
+    .select("person_id,discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,height_description,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm")
     .eq("discovery_enabled", true)
     .neq("person_id", personId)
     .limit(5000);
   if (error) return NextResponse.json({ error: "Unable to search opted-in relationship profiles." }, { status: 500 });
 
-  const criteria = [
-    ...(genderIdentity ? [{ key: "gender", weight: 1 }] : []),
-    ...(heightDescription ? [{ key: "heightDescription", weight: 1 }] : []),\n    ...(minHeight !== null ? [{ key: "height", weight: 1 }] : []),
-    ...(appearance ? [{ key: "appearance", weight: 1 }] : []),
-    ...(relationshipIntent ? [{ key: "intent", weight: 1 }] : []),
-    ...(location ? [{ key: "location", weight: 1 }] : []),
-  ];
+  const criteriaCount = [genderIdentity, heightDescription, appearance, relationshipIntent, location].filter(Boolean).length + (minHeight !== null ? 1 : 0);
   const matches: Array<{ candidate: RelationshipProfile; score: number; matched: string[]; unknown: string[]; conflicts: string[] }> = [];
   for (const raw of candidates ?? []) {
     const candidate = raw as RelationshipProfile;
@@ -179,7 +176,8 @@ export async function POST(request: NextRequest) {
       else conflicts.push(label + " does not match the requested preference");
     };
     if (genderIdentity) evaluate("Gender identity", candidate.gender_identity, genderIdentity);
-    if (heightDescription) evaluate("Height description", candidate.height_description, heightDescription);\n    if (minHeight !== null) {
+    if (heightDescription) evaluate("Height description", candidate.height_description, heightDescription);
+    if (minHeight !== null) {
       if (candidate.height_cm === null || candidate.height_cm === undefined) unknown.push("Height not provided");
       else if (candidate.height_cm >= minHeight) matched.push("Height");
       else conflicts.push("Height is below the requested minimum");
@@ -198,7 +196,7 @@ export async function POST(request: NextRequest) {
       if (candidate.preferred_height_max_cm !== null && requester.height_cm > candidate.preferred_height_max_cm) conflicts.push("Your height is outside their stated preference");
     }
     if (conflicts.length) continue;
-    const score = Math.round((matched.length / criteria.length) * 100);
+    const score = Math.round((matched.length / criteriaCount) * 100);
     matches.push({ candidate, score, matched, unknown });
   }
 
@@ -221,7 +219,8 @@ export async function POST(request: NextRequest) {
         displayName: candidate.display_name,
         aboutMe: candidate.about_me,
         genderIdentity: candidate.gender_identity,
-        heightCm: candidate.height_cm,\n        heightDescription: candidate.height_description,
+        heightCm: candidate.height_cm,
+        heightDescription: candidate.height_description,
         appearanceDescription: candidate.appearance_description,
         relationshipIntent: candidate.relationship_intent,
         location: candidate.location_label,
