@@ -148,7 +148,7 @@ export default function Home() {
   const [intelligenceFacts, setIntelligenceFacts] = useState<IntelligenceFact[]>([]);
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
   const [publicProfile, setPublicProfile] = useState<PublicProfileDraft>(emptyPublicProfile);
-  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState(false);
@@ -247,6 +247,29 @@ export default function Home() {
       setIntelligenceLoading(false);
     }
   }, [authenticated]);
+
+  async function loadPublicProfile() {
+    if (!authenticated) return;
+    setProfileLoading(true);
+    setProfileError("");
+    try {
+      const response = await fetch("/api/profile", { cache: "no-store" });
+      if (!response.ok) throw new Error("Unable to load your public profile.");
+      const data = await response.json() as { profile?: PublicProfileDraft | null };
+      setPublicProfile({ ...emptyPublicProfile, ...(data.profile ?? {}) });
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "Unable to load your public profile.");
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
+  function openIntelligence() {
+    setShowDiscover(false);
+    setShowInbox(false);
+    setShowIntelligence(true);
+    void Promise.all([loadPublicProfile(), loadIntelligence()]);
+  }
 
   async function savePublicProfile(publish: boolean, unpublish = false) {
     if (profileSaving) return;
@@ -577,7 +600,7 @@ export default function Home() {
         <div className="side-section">
           <p className="side-label">WORKSPACE</p>
           <button className={`side-link ${!showDiscover && !showInbox ? "active" : ""}`} onClick={() => { setShowDiscover(false); setShowInbox(false); }}><MessageCircle size={17} /><span>Ask AURACLE</span></button>
-          <button className="side-link" onClick={() => { setIntelligenceLoading(true); setShowIntelligence(true); }}><Sparkles size={17} /><span>My intelligence</span></button>
+          <button className="side-link" onClick={openIntelligence}><Sparkles size={17} /><span>My intelligence</span></button>
           <button className={`side-link ${showDiscover ? "active" : ""}`} onClick={() => { setShowDiscover(true); setShowInbox(false); setShowIntelligence(false); }}><Compass size={17} /><span>Discover</span></button>
           <button className={`side-link ${showInbox ? "active" : ""}`} onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}><Inbox size={17} /><span>Inbox</span></button>
         </div>
@@ -593,7 +616,7 @@ export default function Home() {
           )) : <p className="empty-recent">Your conversations will show up here.</p>}
         </div>
         <div className="sidebar-bottom">
-          <button className="profile-button" onClick={() => setShowIntelligence(true)}>
+          <button className="profile-button" onClick={openIntelligence}>
             <div className="avatar">A</div><div className="profile-copy"><strong>Your space</strong><span>Personal account</span></div><ChevronDown size={15} className="profile-chevron" />
           </button>
         </div>
