@@ -215,11 +215,19 @@ export function usePersistentConversations() {
         assistantMessage?: StoredMessage;
         aiError?: string;
         discoveryMatches?: ConversationDiscoveryMatch[];
+        publicProfileMatches?: ConversationPublicProfileMatch[];
         profileAction?: ConversationProfileAction | null;
       };
       const saved = toMessage(payload.message);
       const assistant = payload.assistantMessage
-        ? toMessage({ ...payload.assistantMessage, action_payload: { discoveryMatches: payload.discoveryMatches ?? [], profileAction: payload.profileAction ?? null } })
+        ? toMessage({
+            ...payload.assistantMessage,
+            action_payload: {
+              discoveryMatches: payload.discoveryMatches ?? [],
+              publicProfileMatches: payload.assistantMessage.action_payload?.publicProfileMatches ?? payload.publicProfileMatches ?? [],
+              profileAction: payload.profileAction ?? payload.assistantMessage.action_payload?.profileAction ?? null,
+            },
+          })
         : null;
       setMessagesByConversation((current) => ({
         ...current,
