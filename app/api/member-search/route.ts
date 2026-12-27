@@ -83,11 +83,13 @@ export async function POST(request: NextRequest) {
   // broad request rather than inventing a category-specific search path.
   const stopWords = new Set(["a","an","the","i","me","my","need","want","looking","for","find","get","someone","somebody","who","that","can","could","please","to","of","in","on","with","and","or","is","are"]);
   const fallbackTerms = [...new Set(normalize(query).split(" ").filter((term) => term.length > 2 && !stopWords.has(term)))];
-  const effectiveCriteria = criteria.length ? criteria : fallbackTerms.map((term) => ({
-    label: "Request: " + term,
-    terms: [term],
+  const effectiveCriteria = criteria.length ? criteria : fallbackTerms.length ? [{
+    // Keep an unstructured request together as one concept. Scoring its words
+    // independently made long requests look artificially irrelevant.
+    label: "Overall request relevance",
+    terms: fallbackTerms,
     weight: 1,
-  }));
+  }] : [];
   const admin = createAdminClient();
   const nameNeedle = normalize(name);
   const ranked: Array<{
@@ -125,9 +127,18 @@ export async function POST(request: NextRequest) {
 
       for (const criterion of effectiveCriteria) {
         totalWeight += criterion.weight;
-        if (criterion.terms.some((term) => hasTerm(text, term))) {
+        const exactMatch = criterion.terms.some((term) => hasTerm(text, term));
+        const profileTokens = new Set(text.split(/\\s+/).filter(Boolean));
+        const bestTokenCoverage = Math.max(0, ...criterion.terms.map((term) => {
+          const tokens = [...new Set(normalize(term).split(/\\s+/).filter((token) => token.length > 1))];
+          return tokens.length ? tokens.filter((token) => profileTokens.has(token)).length / tokens.length : 0;
+        }));
+        // Exact phrase or a meaningful partial overlap can establish relevance.
+        // Partial evidence contributes proportionally; it is not treated as full proof.
+        const criterionCoverage = exactMatch ? 1 : bestTokenCoverage >= 0.5 ? bestTokenCoverage : 0;
+        if (criterionCoverage > 0) {
           matchedCriteria.push(criterion.label);
-          matchedWeight += criterion.weight;
+          matchedWeight += criterion.weight * criterionCoverage;
         } else if (explicitlyUnavailable(text, criterion.terms)) {
           conflicts.push(criterion.label + " is explicitly stated as unavailable");
         } else {
