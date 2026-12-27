@@ -412,11 +412,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
         typeof (item as { adjustedScore?: unknown }).adjustedScore === "number")
       .slice(0, 20);
     const publicProfileMatches = successfulToolData
-      .filter((data) => data.searchType === "published_profile_lookup")
+      .filter((data) => data.searchType === "published_profile_request_match")
       .flatMap((data) => Array.isArray(data.results) ? data.results : [])
       .filter((item): item is {
         displayName: string; headline: string | null; bio: string | null; location: string | null;
-        skills: string[] | null; experience: string | null; publicProfileUrl: string; relevance: number;
+        skills: string[] | null; services: string[] | null; products: string[] | null; experience: string | null; publicProfileUrl: string; score: number; matchedCriteria: string[]; unknowns: string[]; conflicts: string[];
       } => !!item && typeof item === "object" &&
         typeof (item as { displayName?: unknown }).displayName === "string" &&
         typeof (item as { publicProfileUrl?: unknown }).publicProfileUrl === "string")
