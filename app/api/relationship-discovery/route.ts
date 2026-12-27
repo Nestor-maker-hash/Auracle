@@ -136,10 +136,10 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
   if (!isRecord(body)) return NextResponse.json({ error: "A relationship search is required." }, { status: 400 });
 
-  const genderIdentity = cleanText(body.genderIdentity, 100);
-  const appearance = cleanText(body.appearance, 200);
-  const relationshipIntent = cleanText(body.relationshipIntent, 120);
-  const location = cleanText(body.location, 120);
+  const genderIdentity = cleanText(body.genderIdentity ?? "", 100);
+  const appearance = cleanText(body.appearance ?? "", 200);
+  const relationshipIntent = cleanText(body.relationshipIntent ?? "", 120);
+  const location = cleanText(body.location ?? "", 120);
   const minHeight = body.minHeightCm === undefined || body.minHeightCm === null ? null : Number(body.minHeightCm);
   if ([genderIdentity, appearance, relationshipIntent, location].some((value) => value === null) ||
       (minHeight !== null && (!Number.isInteger(minHeight) || minHeight < 100 || minHeight > 250)) ||
@@ -172,20 +172,20 @@ export async function POST(request: NextRequest) {
     const matched: string[] = [];
     const unknown: string[] = [];
     const conflicts: string[] = [];
-    const evaluate = (key: string, label: string, value: string, requested: string) => {
+    const evaluate = (label: string, value: string, requested: string) => {
       if (!value.trim()) unknown.push(label + " not provided");
       else if (criterionMatch(value, requested)) matched.push(label);
       else conflicts.push(label + " does not match the requested preference");
     };
-    if (genderIdentity) evaluate("gender", "Gender identity", candidate.gender_identity, genderIdentity);
+    if (genderIdentity) evaluate("Gender identity", candidate.gender_identity, genderIdentity);
     if (minHeight !== null) {
       if (candidate.height_cm === null || candidate.height_cm === undefined) unknown.push("Height not provided");
       else if (candidate.height_cm >= minHeight) matched.push("Height");
       else conflicts.push("Height is below the requested minimum");
     }
-    if (appearance) evaluate("appearance", "Appearance description", candidate.appearance_description, appearance);
-    if (relationshipIntent) evaluate("intent", "Relationship intention", candidate.relationship_intent, relationshipIntent);
-    if (location) evaluate("location", "Location", candidate.location_label, location);
+    if (appearance) evaluate("Appearance description", candidate.appearance_description, appearance);
+    if (relationshipIntent) evaluate("Relationship intention", candidate.relationship_intent, relationshipIntent);
+    if (location) evaluate("Location", candidate.location_label, location);
 
     const requesterGender = requester?.gender_identity ?? "";
     if (candidate.seeking_gender_identities?.length && requesterGender &&
