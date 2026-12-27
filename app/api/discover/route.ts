@@ -222,7 +222,6 @@ export async function POST(request: NextRequest) {
     fairness_adjustment: item.fairnessAdjustment,
     reasons: item.reasons,
     unknowns: item.unknowns,
-    criterion_breakdown: item.breakdown,
   }));
   const { data: savedResults, error: resultError } = resultRows.length
     ? await admin.from("opportunity_match_results").insert(resultRows).select("id,candidate_person_id,match_score,fairness_adjustment,reasons,unknowns")
@@ -263,7 +262,6 @@ export async function POST(request: NextRequest) {
       adjustedScore: Math.max(0, result.match_score + result.fairness_adjustment),
       reasons: result.reasons,
       unknowns: result.unknowns,
-      criterionBreakdown: result.criterion_breakdown ?? [],
       contactStatus: contactStatusByPerson.get(result.candidate_person_id) ?? "not_contacted",
     })),
     searchedPeople: grouped.size,
