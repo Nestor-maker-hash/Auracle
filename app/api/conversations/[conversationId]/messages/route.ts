@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { GroqProvider } from "@/lib/ai/groq-provider";
@@ -282,169 +282,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   try {
-    // The owner check above is mandatory before using the privileged client.
-    const userStatements = [
-      ...trustedHistory.filter((item) => item.role === "user").map((item) => item.content),
-      content,
-    ];
-
-    const userSourceMessages = [
-      ...(previousRows ?? []).filter((item) => item.role === "user").map((item) => ({ id: item.id, content: item.content })),
-      { id: message.id, content: message.content },
-    ];
-    const [extractedDraft, extractedFacts, assistantInsert] = await Promise.all([
-      extractOpportunityDraft(userStatements, (allKnownOpportunities ?? []).map((item) => ({
-        id: item.id,
-        intentType: item.intent_type,
-        domain: item.domain,
-        summary: item.summary,
-        status: item.status,
-        relationshipType: item.relationship_type,
-        compensationModel: item.compensation_model,
-        compensationStatus: item.compensation_status,
-        weeklyHours: item.weekly_hours,
-        locationMode: item.location_mode,
-        durationText: item.duration_text,
-        requirements: item.requirements,
-        unknowns: item.unknowns,
-      }))).catch(() => null),
-      extractPersonFacts(userSourceMessages).catch(() => []),
-      admin.from("conversation_messages")
-        .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
-        .select("id,role,content,created_at")
-        .single(),
-    ]);
-
-    const { data: assistantMessage, error: assistantInsertError } = assistantInsert;
-    if (assistantInsertError || !assistantMessage) {
-      return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
-    }
-
-    if (extractedFacts.length) {
-      const { data: existingFacts } = await admin.from("person_fact_records")
-        .select("fact_key,fact_value,status")
-        .eq("person_id", personId)
-        .in("status", ["proposed", "confirmed"])
-        .limit(300);
-      const knownValues = new Set((existingFacts ?? []).map((item) => `${item.fact_key}:${JSON.stringify(item.fact_value)}`));
-      for (const fact of extractedFacts) {
-        const key = `${fact.factKey}:${JSON.stringify(fact.value)}`;
-        if (knownValues.has(key)) continue;
-        await admin.from("person_fact_records").insert({
-          person_id: personId,
-          fact_key: fact.factKey,
-          fact_value: fact.value,
-          source_type: "conversation",
-          source_conversation_id: conversationId,
-          source_message_id: fact.sourceMessageId,
-          epistemic_status: "user_stated",
-          purpose: fact.purpose,
-          visibility: "private",
-          status: "proposed",
-          discoverable: false,
-        });
-        knownValues.add(key);
-      }
-    }
-
-    if (extractedDraft) {
-      const relatedCandidate = extractedDraft.relatedOpportunityId
-        ? (allKnownOpportunities ?? []).find((item) => item.id === extractedDraft.relatedOpportunityId)
-        : null;
-      const { data: sameConversation } = relatedCandidate ? { data: null } : await admin.from("opportunity_drafts")
-        .select("id,status,requirements,unknowns,intent_type,relationship_type,compensation_model,compensation_status,location_mode,weekly_hours,duration_text,summary,domain")
-        .eq("person_id", personId)
-        .eq("conversation_id", conversationId)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      const targetId = relatedCandidate?.id ?? sameConversation?.id ?? null;
-      const target = targetId
-        ? await admin.from("opportunity_drafts")
-            .select("id,status,requirements,unknowns,intent_type,relationship_type,compensation_model,compensation_status,location_mode,weekly_hours,duration_text,summary,domain")
-            .eq("id", targetId)
-            .eq("person_id", personId)
-            .maybeSingle()
-        : { data: null, error: null };
-
-      const existing = target.data;
-      // A withdrawn opportunity can be linked as historical context, but a
-      // conversation extraction must never silently reopen or rewrite it.
-      if (existing?.status === "withdrawn") {
-        await admin.from("opportunity_conversation_links").upsert({
-          opportunity_id: existing.id,
-          conversation_id: conversationId,
-          person_id: personId,
-          relationship: "follow_up",
-        }, { onConflict: "opportunity_id,conversation_id" });
-      } else {
-        const mergedRequirements = {
-          ...extractedDraft.requirements,
-          ...(existing?.requirements && typeof existing.requirements === "object"
-            ? existing.requirements as Record<string, unknown>
-            : {}),
-        };
-        const resolvedUnknowns = new Set<string>();
-        for (const [key, value] of Object.entries(mergedRequirements)) {
-          const textValue = typeof value === "string" ? value.toLowerCase() : "";
-          const intentionallyOpen = /undecided|not decided|pending|to be determined|after assessing|to be agreed/.test(textValue);
-          if (!intentionallyOpen) resolvedUnknowns.add(key);
-        }
-        if (existing?.relationship_type && existing.relationship_type !== "undecided") {
-          resolvedUnknowns.add("relationship_type");
-          resolvedUnknowns.add("exact_relationship_type");
-        }
-        if (existing?.compensation_status === "defined") resolvedUnknowns.add("compensation_amount");
-        if (existing?.weekly_hours !== null && existing?.weekly_hours !== undefined) resolvedUnknowns.add("weekly_hours");
-        if (existing?.duration_text) resolvedUnknowns.add("duration");
-        const mergedUnknowns = Array.from(new Set([
-          ...(Array.isArray(existing?.unknowns) ? existing.unknowns as string[] : []),
-          ...extractedDraft.unknowns,
-        ])).filter((key) => !resolvedUnknowns.has(key));
-
-        const draftRecord = {
-          person_id: personId,
-          intent_type: existing?.intent_type ?? extractedDraft.intentType,
-          domain: existing?.domain ?? extractedDraft.domain,
-          relationship_type: existing?.relationship_type ?? extractedDraft.relationshipType,
-          summary: existing?.summary ?? extractedDraft.summary,
-          requirements: mergedRequirements,
-          unknowns: mergedUnknowns,
-          status: existing?.status === "owner_confirmed" || existing?.status === "draft_ready"
-            ? existing.status : extractedDraft.status,
-          compensation_status: existing?.compensation_status ?? extractedDraft.compensationStatus,
-          location_mode: existing?.location_mode && existing.location_mode !== "unspecified"
-            ? existing.location_mode : extractedDraft.locationMode,
-          weekly_hours: existing?.weekly_hours ?? extractedDraft.weeklyHours,
-          duration_text: existing?.duration_text ?? extractedDraft.durationText,
-          compensation_model: existing?.compensation_model ??
-            (typeof extractedDraft.requirements.compensation_model === "string"
-              ? extractedDraft.requirements.compensation_model : null),
-        };
-
-        const saved = existing
-          ? await admin.from("opportunity_drafts").update(draftRecord).eq("id", existing.id)
-              .select("id").single()
-          : await admin.from("opportunity_drafts").insert({ ...draftRecord, conversation_id: conversationId }).select("id").single();
-
-        if (saved.data?.id) {
-          await admin.from("opportunity_conversation_links").upsert({
-            opportunity_id: saved.data.id,
-            conversation_id: conversationId,
-            person_id: personId,
-            relationship: existing ? "follow_up" : "source",
-          }, { onConflict: "opportunity_id,conversation_id" });
-        }
-      }
-    }
-
-    await admin
-      .from("conversations")
-      .update({ updated_at: new Date().toISOString() })
-      .eq("id", conversationId)
-      .eq("person_id", personId);
-
     const profileToolResult = result.toolResults.find((toolResult) =>
       toolResult.status === "success" && toolResult.data && typeof toolResult.data === "object" &&
       "status" in (toolResult.data as Record<string, unknown>) &&
@@ -473,21 +310,221 @@ export async function POST(request: NextRequest, context: RouteContext) {
       .slice(0, 20);
 
     const actionPayload = { discoveryMatches, profileAction };
+    const { data: assistantMessage, error: assistantInsertError } = await admin.from("conversation_messages")
+      .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
+      .select("id,role,content,created_at")
+      .single();
+
+    if (assistantInsertError || !assistantMessage) {
+      console.error("[AURACLE_CHAT_FAILURE]", {
+        stage: "assistant_message_insert",
+        code: assistantInsertError?.code ?? "NO_ASSISTANT_ROW",
+        message: assistantInsertError?.message ?? "Insert returned no assistant row",
+        conversationId,
+      });
+      return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
+    }
+
     const { error: actionSaveError } = await admin.from("conversation_messages")
       .update({ action_payload: actionPayload })
       .eq("id", assistantMessage.id)
       .eq("conversation_id", conversationId);
     if (actionSaveError) {
-      return NextResponse.json({ message, assistantMessage, discoveryMatches, profileAction, actionPersistenceWarning: true }, { status: 201 });
+      console.error("[AURACLE_CHAT_FAILURE]", {
+        stage: "assistant_action_payload_update",
+        code: actionSaveError.code,
+        message: actionSaveError.message,
+        conversationId,
+        assistantMessageId: assistantMessage.id,
+      });
     }
+
+    // Opportunity and person-fact extraction are secondary intelligence work.
+    // Do not hold the user's chat response open while making two more provider calls.
+    after(async () => {
+      let backgroundStage = "prepare_extraction";
+      try {
+        const userStatements = [
+          ...trustedHistory.filter((item) => item.role === "user").map((item) => item.content),
+          content,
+        ];
+        const userSourceMessages = [
+          ...(previousRows ?? []).filter((item) => item.role === "user").map((item) => ({ id: item.id, content: item.content })),
+          { id: message.id, content: message.content },
+        ];
+        backgroundStage = "intelligence_extraction";
+        const [extractedDraft, extractedFacts] = await Promise.all([
+          extractOpportunityDraft(userStatements, (allKnownOpportunities ?? []).map((item) => ({
+            id: item.id,
+            intentType: item.intent_type,
+            domain: item.domain,
+            summary: item.summary,
+            status: item.status,
+            relationshipType: item.relationship_type,
+            compensationModel: item.compensation_model,
+            compensationStatus: item.compensation_status,
+            weeklyHours: item.weekly_hours,
+            locationMode: item.location_mode,
+            durationText: item.duration_text,
+            requirements: item.requirements,
+            unknowns: item.unknowns,
+          })).catch(() => null),
+          extractPersonFacts(userSourceMessages).catch(() => []),
+        ]);
+
+        backgroundStage = "person_fact_persistence";
+            if (extractedFacts.length) {
+              const { data: existingFacts } = await admin.from("person_fact_records")
+                .select("fact_key,fact_value,status")
+                .eq("person_id", personId)
+                .in("status", ["proposed", "confirmed"])
+                .limit(300);
+              const knownValues = new Set((existingFacts ?? []).map((item) => `${item.fact_key}:${JSON.stringify(item.fact_value)}`));
+              for (const fact of extractedFacts) {
+                const key = `${fact.factKey}:${JSON.stringify(fact.value)}`;
+                if (knownValues.has(key)) continue;
+                await admin.from("person_fact_records").insert({
+                  person_id: personId,
+                  fact_key: fact.factKey,
+                  fact_value: fact.value,
+                  source_type: "conversation",
+                  source_conversation_id: conversationId,
+                  source_message_id: fact.sourceMessageId,
+                  epistemic_status: "user_stated",
+                  purpose: fact.purpose,
+                  visibility: "private",
+                  status: "proposed",
+                  discoverable: false,
+                });
+                knownValues.add(key);
+              }
+            }
+
+        backgroundStage = "opportunity_draft_persistence";
+            if (extractedDraft) {
+              const relatedCandidate = extractedDraft.relatedOpportunityId
+                ? (allKnownOpportunities ?? []).find((item) => item.id === extractedDraft.relatedOpportunityId)
+                : null;
+              const { data: sameConversation } = relatedCandidate ? { data: null } : await admin.from("opportunity_drafts")
+                .select("id,status,requirements,unknowns,intent_type,relationship_type,compensation_model,compensation_status,location_mode,weekly_hours,duration_text,summary,domain")
+                .eq("person_id", personId)
+                .eq("conversation_id", conversationId)
+                .order("updated_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+        
+              const targetId = relatedCandidate?.id ?? sameConversation?.id ?? null;
+              const target = targetId
+                ? await admin.from("opportunity_drafts")
+                    .select("id,status,requirements,unknowns,intent_type,relationship_type,compensation_model,compensation_status,location_mode,weekly_hours,duration_text,summary,domain")
+                    .eq("id", targetId)
+                    .eq("person_id", personId)
+                    .maybeSingle()
+                : { data: null, error: null };
+        
+              const existing = target.data;
+              // A withdrawn opportunity can be linked as historical context, but a
+              // conversation extraction must never silently reopen or rewrite it.
+              if (existing?.status === "withdrawn") {
+                await admin.from("opportunity_conversation_links").upsert({
+                  opportunity_id: existing.id,
+                  conversation_id: conversationId,
+                  person_id: personId,
+                  relationship: "follow_up",
+                }, { onConflict: "opportunity_id,conversation_id" });
+              } else {
+                const mergedRequirements = {
+                  ...extractedDraft.requirements,
+                  ...(existing?.requirements && typeof existing.requirements === "object"
+                    ? existing.requirements as Record<string, unknown>
+                    : {}),
+                };
+                const resolvedUnknowns = new Set<string>();
+                for (const [key, value] of Object.entries(mergedRequirements)) {
+                  const textValue = typeof value === "string" ? value.toLowerCase() : "";
+                  const intentionallyOpen = /undecided|not decided|pending|to be determined|after assessing|to be agreed/.test(textValue);
+                  if (!intentionallyOpen) resolvedUnknowns.add(key);
+                }
+                if (existing?.relationship_type && existing.relationship_type !== "undecided") {
+                  resolvedUnknowns.add("relationship_type");
+                  resolvedUnknowns.add("exact_relationship_type");
+                }
+                if (existing?.compensation_status === "defined") resolvedUnknowns.add("compensation_amount");
+                if (existing?.weekly_hours !== null && existing?.weekly_hours !== undefined) resolvedUnknowns.add("weekly_hours");
+                if (existing?.duration_text) resolvedUnknowns.add("duration");
+                const mergedUnknowns = Array.from(new Set([
+                  ...(Array.isArray(existing?.unknowns) ? existing.unknowns as string[] : []),
+                  ...extractedDraft.unknowns,
+                ])).filter((key) => !resolvedUnknowns.has(key));
+        
+                const draftRecord = {
+                  person_id: personId,
+                  intent_type: existing?.intent_type ?? extractedDraft.intentType,
+                  domain: existing?.domain ?? extractedDraft.domain,
+                  relationship_type: existing?.relationship_type ?? extractedDraft.relationshipType,
+                  summary: existing?.summary ?? extractedDraft.summary,
+                  requirements: mergedRequirements,
+                  unknowns: mergedUnknowns,
+                  status: existing?.status === "owner_confirmed" || existing?.status === "draft_ready"
+                    ? existing.status : extractedDraft.status,
+                  compensation_status: existing?.compensation_status ?? extractedDraft.compensationStatus,
+                  location_mode: existing?.location_mode && existing.location_mode !== "unspecified"
+                    ? existing.location_mode : extractedDraft.locationMode,
+                  weekly_hours: existing?.weekly_hours ?? extractedDraft.weeklyHours,
+                  duration_text: existing?.duration_text ?? extractedDraft.durationText,
+                  compensation_model: existing?.compensation_model ??
+                    (typeof extractedDraft.requirements.compensation_model === "string"
+                      ? extractedDraft.requirements.compensation_model : null),
+                };
+        
+                const saved = existing
+                  ? await admin.from("opportunity_drafts").update(draftRecord).eq("id", existing.id)
+                      .select("id").single()
+                  : await admin.from("opportunity_drafts").insert({ ...draftRecord, conversation_id: conversationId }).select("id").single();
+        
+                if (saved.data?.id) {
+                  await admin.from("opportunity_conversation_links").upsert({
+                    opportunity_id: saved.data.id,
+                    conversation_id: conversationId,
+                    person_id: personId,
+                    relationship: existing ? "follow_up" : "source",
+                  }, { onConflict: "opportunity_id,conversation_id" });
+                }
+              }
+            }
+
+        backgroundStage = "conversation_timestamp_update";
+        await admin.from("conversations")
+          .update({ updated_at: new Date().toISOString() })
+          .eq("id", conversationId)
+          .eq("person_id", personId);
+      } catch (cause) {
+        console.error("[AURACLE_BACKGROUND_INTELLIGENCE_FAILURE]", {
+          stage: backgroundStage,
+          conversationId,
+          errorName: cause instanceof Error ? cause.name : "UnknownError",
+          errorMessage: cause instanceof Error ? cause.message : String(cause),
+        });
+      }
+    });
 
     return NextResponse.json({
       message,
       assistantMessage: { ...assistantMessage, action_payload: actionPayload },
       discoveryMatches,
       profileAction,
+      ...(actionSaveError ? { actionPersistenceWarning: true } : {}),
     }, { status: 201 });
-  } catch {
+  } catch (cause) {
+    console.error("[AURACLE_CHAT_FAILURE]", {
+      stage: "assistant_response_finalization",
+      conversationId,
+      errorName: cause instanceof Error ? cause.name : "UnknownError",
+      errorMessage: cause instanceof Error ? cause.message : String(cause),
+    });
+    return NextResponse.json({ message, aiError: "ASSISTANT_RESPONSE_FINALIZATION_FAILED" }, { status: 201 });
+  }
+} catch {
     return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
   }
 }
