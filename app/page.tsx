@@ -149,6 +149,7 @@ export default function Home() {
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
   const [publicProfile, setPublicProfile] = useState<PublicProfileDraft>(emptyPublicProfile);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [intelligenceLoaded, setIntelligenceLoaded] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState(false);
@@ -231,44 +232,35 @@ export default function Home() {
   }, []);
 
 
-  const loadIntelligence = useCallback(async () => {
+  const loadIntelligence = useCallback(async (force = false) => {
     if (!authenticated) return;
-    setIntelligenceLoading(true);
+    if (!intelligenceLoaded) setIntelligenceLoading(true);
     setIntelligenceError("");
     try {
       const response = await fetch("/api/intelligence", { cache: "no-store" });
       if (!response.ok) throw new Error("Unable to load private intelligence.");
-      const data = await response.json() as { facts?: IntelligenceFact[]; opportunities?: OpportunityDraft[] };
+      const data = await response.json() as {
+        facts?: IntelligenceFact[];
+        opportunities?: OpportunityDraft[];
+        profile?: PublicProfileDraft | null;
+      };
       setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
       setOpportunityDrafts(Array.isArray(data.opportunities) ? data.opportunities : []);
+      setPublicProfile({ ...emptyPublicProfile, ...(data.profile ?? {}) });
+      setProfileError("");
+      setIntelligenceLoaded(true);
     } catch {
       setIntelligenceError("Your private intelligence could not be loaded. Please try again.");
     } finally {
       setIntelligenceLoading(false);
     }
-  }, [authenticated]);
-
-  async function loadPublicProfile() {
-    if (!authenticated) return;
-    setProfileLoading(true);
-    setProfileError("");
-    try {
-      const response = await fetch("/api/profile", { cache: "no-store" });
-      if (!response.ok) throw new Error("Unable to load your public profile.");
-      const data = await response.json() as { profile?: PublicProfileDraft | null };
-      setPublicProfile({ ...emptyPublicProfile, ...(data.profile ?? {}) });
-    } catch (error) {
-      setProfileError(error instanceof Error ? error.message : "Unable to load your public profile.");
-    } finally {
-      setProfileLoading(false);
-    }
-  }
+  }, [authenticated, intelligenceLoaded]);
 
   function openIntelligence() {
     setShowDiscover(false);
     setShowInbox(false);
     setShowIntelligence(true);
-    void Promise.all([loadPublicProfile(), loadIntelligence()]);
+    void loadIntelligence();
   }
 
   async function savePublicProfile(publish: boolean, unpublish = false) {
