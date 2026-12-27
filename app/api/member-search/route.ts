@@ -108,6 +108,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await admin.from("person_public_profiles")
       .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,portfolio_url,website_url,is_published")
       .eq("is_published", true)
+      .eq("allow_matching", true)
       .order("person_id", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) return NextResponse.json({ error: "Unable to search published member profiles." }, { status: 500 });
