@@ -20,63 +20,144 @@ type PublicProfileSearchRow = {
   portfolio_url: string | null;
   website_url: string | null;
 };
-function normalize(value: string) { return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim(); }
+type SearchCriterion = { label: string; terms: string[]; weight: number };
+function normalize(value: string) {
+  return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9+#.]+/g, " ").trim();
+}
+function profileText(profile: PublicProfileSearchRow) {
+  return normalize([
+    profile.display_name, profile.headline, profile.bio, profile.location_label,
+    profile.experience_summary, ...(profile.skills ?? []), ...(profile.interests ?? []),
+    ...(profile.services ?? []), ...(profile.products ?? []),
+    profile.portfolio_url, profile.website_url,
+  ].filter(Boolean).join(" "));
+}
+function hasTerm(text: string, term: string) {
+  const needle = normalize(term);
+  return Boolean(needle) && (" " + text + " ").includes(" " + needle + " ");
+}
+function explicitlyUnavailable(text: string, terms: string[]) {
+  return terms.some((term) => {
+    const needle = normalize(term);
+    if (!needle) return false;
+    return [
+      "do not provide " + needle, "does not provide " + needle, "not offering " + needle,
+      "no " + needle + " service", "not a " + needle, "do not do " + needle,
+    ].some((phrase) => text.includes(phrase));
+  });
+}
 
 export async function POST(request: NextRequest) {
   const { user, personId } = await getAuthenticatedPerson();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
+
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
-  const input = body && typeof body === "object" ? body as Record<string,unknown> : {};
-  const name = typeof input.name === "string" ? input.name.trim().slice(0,120) : "";
-  const query = typeof input.query === "string" ? input.query.trim().slice(0,300) : "";
-  if (!name && !query) return NextResponse.json({ error: "Provide a member name or public profile search phrase." }, { status: 400 });
+  const input = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
+  const name = typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
+  const query = typeof input.query === "string" ? input.query.trim().slice(0, 500) : "";
+  const rawCriteria = Array.isArray(input.criteria) ? input.criteria : [];
+  if (rawCriteria.length > 12) return NextResponse.json({ error: "Use no more than 12 matching criteria." }, { status: 400 });
+  const criteria: SearchCriterion[] = [];
+  for (const raw of rawCriteria) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const item = raw as Record<string, unknown>;
+    const label = typeof item.label === "string" ? item.label.trim().slice(0, 100) : "";
+    const terms = Array.isArray(item.terms)
+      ? item.terms.filter((term): term is string => typeof term === "string").map((term) => term.trim().slice(0, 100)).filter(Boolean).slice(0, 8)
+      : [];
+    const weight = typeof item.weight === "number" && Number.isFinite(item.weight) ? Math.min(5, Math.max(0.1, item.weight)) : 1;
+    if (label && terms.length) criteria.push({ label, terms, weight });
+  }
+  if (!name && !query && !criteria.length) {
+    return NextResponse.json({ error: "Describe the person, service, product or capability you need." }, { status: 400 });
+  }
+
+  // When the AI has not supplied structured criteria, treat the phrase as one
+  // broad request rather than inventing a category-specific search path.
+  const effectiveCriteria = criteria.length ? criteria : query
+    ? [{ label: "Request relevance", terms: [query], weight: 1 }]
+    : [];
   const admin = createAdminClient();
   const nameNeedle = normalize(name);
-  const queryNeedles = [...new Set(normalize(query).split(" ").filter((part) => part.length > 1))];
-  const ranked: Array<{ profile: PublicProfileSearchRow; relevance: number; matchedTerms: string[] }> = [];
+  const ranked: Array<{
+    profile: PublicProfileSearchRow;
+    score: number;
+    matchedCriteria: string[];
+    unknowns: string[];
+    conflicts: string[];
+  }> = [];
   let scanned = 0;
   const pageSize = 1000;
-  // Read every published profile in stable pages. Never silently stop at the
-  // first 2,000 profiles: the directory is the full published-profile set.
+
+  // Scan the complete published directory in stable pages. No fixed directory
+  // cap: public-profile search remains comprehensive as the network grows.
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await admin.from("person_public_profiles")
       .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,portfolio_url,website_url,is_published")
       .eq("is_published", true)
-      .order("person_id", { ascending: true }).range(offset, offset + pageSize - 1);
+      .order("person_id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
     if (error) return NextResponse.json({ error: "Unable to search published member profiles." }, { status: 500 });
-    const page = data ?? [];
+    const page = (data ?? []) as PublicProfileSearchRow[];
     scanned += page.length;
+
     for (const profile of page) {
-      const nameText = normalize(profile.display_name ?? "");
-      if (nameNeedle && !nameText.includes(nameNeedle)) continue;
-      const fields = [
-        profile.display_name, profile.headline, profile.bio, profile.location_label,
-        profile.experience_summary, ...(profile.skills ?? []), ...(profile.interests ?? []),
-        ...(profile.services ?? []), ...(profile.products ?? []),
-        profile.portfolio_url, profile.website_url,
-      ];
-      const publicText = normalize(fields.filter(Boolean).join(" "));
-      const matchedTerms = queryNeedles.filter((term) => publicText.includes(term));
-      const phraseHit = queryNeedles.length > 1 && publicText.includes(normalize(query));
-      const queryMatch = !queryNeedles.length || phraseHit || matchedTerms.length > 0;
-      if (!queryMatch) continue;
-      const coverage = queryNeedles.length ? matchedTerms.length / queryNeedles.length : 1;
-      const relevance = Math.round(coverage * 80 + (phraseHit ? 20 : 0) + (nameNeedle && nameText === nameNeedle ? 20 : 0));
-      ranked.push({ profile, relevance, matchedTerms });
+      const normalizedName = normalize(profile.display_name ?? "");
+      if (nameNeedle && !normalizedName.includes(nameNeedle)) continue;
+      const text = profileText(profile);
+      const matchedCriteria: string[] = [];
+      const unknowns: string[] = [];
+      const conflicts: string[] = [];
+      let matchedWeight = 0;
+      let totalWeight = 0;
+
+      for (const criterion of effectiveCriteria) {
+        totalWeight += criterion.weight;
+        if (criterion.terms.some((term) => hasTerm(text, term))) {
+          matchedCriteria.push(criterion.label);
+          matchedWeight += criterion.weight;
+        } else if (explicitlyUnavailable(text, criterion.terms)) {
+          conflicts.push(criterion.label + " is explicitly stated as unavailable");
+        } else {
+          unknowns.push(criterion.label + " is not established by the published profile");
+        }
+      }
+      if (effectiveCriteria.length && matchedCriteria.length === 0 && !nameNeedle) continue;
+      const rawScore = totalWeight ? Math.round((matchedWeight / totalWeight) * 100) : 100;
+      const score = rawScore >= 100 && effectiveCriteria.length ? 99 : rawScore;
+      ranked.push({ profile, score, matchedCriteria, unknowns, conflicts });
     }
     if (page.length < pageSize) break;
   }
-  const results = ranked.sort((a, b) =>
-    b.relevance - a.relevance || String(a.profile.display_name ?? "").localeCompare(String(b.profile.display_name ?? ""))
-  ).slice(0, 20).map(({ profile, relevance, matchedTerms }) => ({
-    displayName: profile.display_name, headline: profile.headline, bio: profile.bio,
-    location: profile.location_label, skills: profile.skills, experience: profile.experience_summary,
-    publicProfileUrl: "/p/" + profile.slug, relevance, matchedTerms,
+
+  ranked.sort((a, b) =>
+    b.score - a.score ||
+    a.unknowns.length - b.unknowns.length ||
+    String(a.profile.display_name ?? "").localeCompare(String(b.profile.display_name ?? ""))
+  );
+  const results = ranked.slice(0, 20).map(({ profile, score, matchedCriteria, unknowns, conflicts }) => ({
+    displayName: profile.display_name,
+    headline: profile.headline,
+    bio: profile.bio,
+    location: profile.location_label,
+    skills: profile.skills,
+    services: profile.services,
+    products: profile.products,
+    experience: profile.experience_summary,
+    publicProfileUrl: "/p/" + profile.slug,
+    score,
+    matchedCriteria,
+    unknowns,
+    conflicts,
   }));
+
   return NextResponse.json({
-    results, searchedPublishedProfiles: scanned, matchingPublishedProfiles: ranked.length,
-    searchType: "published_profile_lookup",
+    results,
+    searchedPublishedProfiles: scanned,
+    matchingPublishedProfiles: ranked.length,
+    searchType: "published_profile_request_match",
+    criteria: effectiveCriteria,
   });
 }
