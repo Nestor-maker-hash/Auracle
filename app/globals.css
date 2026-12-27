@@ -380,3 +380,21 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .inbox-profile-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; color: #397044; font-size: 10px; font-weight: 600; text-decoration: none; }
 .inbox-profile-link:hover { text-decoration: underline; }
 .inbox-person-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+
+
+/* AURACLE in-app keyboard */
+.keyboard-toggle { border: 1px solid #dfe7dc; border-radius: 7px; padding: 7px 9px; background: #f7faf6; color: #486448; font-size: 10px; font-weight: 600; cursor: pointer; }
+.auracle-keyboard { display: grid; gap: 7px; padding: 12px 8px 8px; margin-top: 8px; border: 1px solid #e4eae1; border-radius: 11px; background: #f0f4ee; user-select: none; -webkit-user-select: none; }
+.auracle-key-row { display: flex; justify-content: center; gap: clamp(3px, 1vw, 7px); }
+.auracle-key { min-width: 0; flex: 1 1 0; height: clamp(36px, 5.4vh, 46px); border: 1px solid #e0e6dd; border-radius: 7px; background: #fff; color: #354735; box-shadow: 0 1px 0 #d8dfd5; font-size: clamp(12px, 2.7vw, 15px); font-weight: 500; cursor: pointer; touch-action: manipulation; }
+.auracle-key:active { background: #e2ecdf; transform: translateY(1px); box-shadow: none; }
+.auracle-key-function { flex: 1.35 1 0; background: #e4ebe1; color: #486148; }
+.auracle-key-function.selected { background: #d4e4d0; }
+.auracle-key-space { flex: 5 1 0; font-size: 10px; color: #758171; }
+.auracle-key-enter { flex: 1.25 1 0; background: #dce9d8; color: #365b38; font-size: 18px; }
+@media (max-width: 640px) {
+  .auracle-keyboard { gap: 6px; padding: 9px 5px 6px; }
+  .auracle-key-row { gap: 3px; }
+  .auracle-key { height: 39px; border-radius: 6px; }
+  .composer-tools .composer-hint { display: none; }
+}
