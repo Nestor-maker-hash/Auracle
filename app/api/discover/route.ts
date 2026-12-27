@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { randomInt } from "node:crypto";
 import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { scoreCandidateMatch } from "@/lib/matching/score-candidate";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -17,7 +18,7 @@ type PublicProfileRow = {
   person_id: string;
   skills: string[]; interests: string[]; languages: string[];
   services: string[]; products: string[]; work_preferences: string[];
-  experience_level: string; experience_summary: string; availability: string; bio: string;
+  experience_level: string; experience_summary: string; availability: string; bio: string; headline: string;
 };
 
 function textValue(value: unknown): string {
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
       .order("observed_at", { ascending: false })
       .limit(3000),
     admin.from("person_public_profiles")
-      .select("person_id,skills,interests,languages,services,products,work_preferences,experience_level,experience_summary,availability,bio")
+      .select("person_id,skills,interests,languages,services,products,work_preferences,experience_level,experience_summary,availability,bio,headline")
       .eq("is_published", true)
       .eq("allow_matching", true)
       .neq("person_id", personId)
@@ -115,68 +116,20 @@ export async function POST(request: NextRequest) {
 
   const requirements = opportunity.requirements && typeof opportunity.requirements === "object"
     ? opportunity.requirements as Record<string, unknown> : {};
-  const requiredSkills = terms(requirements.candidate_skills ?? requirements.required_skills ?? requirements.skills_required);
-  const wantsBeginner = /beginner|zero professional experience|entry.level/i.test(textValue(requirements.experience_level));
-  const wantsRemote = opportunity.location_mode === "remote" || requirements.remote === true;
-  const weeklyHours = opportunity.weekly_hours ?? (typeof requirements.weekly_hours === "number" ? requirements.weekly_hours : null);
-
-  const scored: Array<{ personId: string; score: number; reasons: string[]; unknowns: string[] }> = [];
+  const scored: Array<{ personId: string; score: number; reasons: string[]; unknowns: string[]; breakdown: Array<{key:string;label:string;weight:number;status:"match"|"unknown"|"conflict";explanation:string}> }> = [];
   for (const [candidateId, candidateFacts] of grouped) {
-    const skills = candidateFacts.get("skills") ?? "";
-    const experience = candidateFacts.get("experience_level") ?? "";
-    const availability = candidateFacts.get("availability") ?? "";
-    const preferences = [candidateFacts.get("work_preferences") ?? "", candidateFacts.get("location_preference") ?? ""].join(" ");
-    const learning = candidateFacts.get("learning_goals") ?? "";
-    const reasons: string[] = [];
-    const unknowns: string[] = [];
-    let score = 0;
-
-    if (requiredSkills.length) {
-      if (!skills) unknowns.push("Skills have not been disclosed.");
-      else {
-        const matched = requiredSkills.filter((skill) => skills.toLowerCase().includes(skill));
-        score += Math.round(45 * matched.length / requiredSkills.length);
-        if (matched.length) reasons.push("Disclosed skills overlap with the requested skills.");
-      }
-    } else {
-      unknowns.push("Specific candidate skills were not defined in the opportunity.");
+    const result = scoreCandidateMatch(
+      requirements,
+      opportunity.summary,
+      candidateFacts,
+      opportunity.weekly_hours,
+      opportunity.location_mode,
+    );
+    // Keep candidates with at least one supported match. Unknown criteria remain
+    // visible as partial evidence rather than being treated as a hard mismatch.
+    if (result.score > 0 && result.reasons.length) {
+      scored.push({ personId: candidateId, ...result });
     }
-
-    if (wantsBeginner) {
-      if (!experience) unknowns.push("Experience level has not been disclosed.");
-      else if (includesAny(experience.toLowerCase(), ["senior", "mid-level", "experienced professional"])) continue;
-      else if (includesAny(experience.toLowerCase(), ["beginner", "entry", "junior", "no professional experience", "zero experience"])) {
-        score += 25;
-        reasons.push("Disclosed experience level is consistent with a beginner opportunity.");
-      } else unknowns.push("Experience level needs human review.");
-    }
-
-    if (weeklyHours) {
-      if (!availability) unknowns.push("Availability has not been disclosed.");
-      else if (availability.toLowerCase().includes(String(weeklyHours))) {
-        score += 15;
-        reasons.push("Availability mentions the requested weekly time commitment.");
-      } else unknowns.push("Availability needs confirmation against the requested hours.");
-    }
-
-    if (wantsRemote) {
-      if (!preferences) unknowns.push("Work-location preference has not been disclosed.");
-      else if (includesAny(preferences.toLowerCase(), ["remote", "anywhere", "worldwide", "work from home"])) {
-        score += 10;
-        reasons.push("Disclosed work preference is compatible with remote work.");
-      } else if (includesAny(preferences.toLowerCase(), ["on-site only", "onsite only", "office only"])) continue;
-      else unknowns.push("Remote-work preference needs confirmation.");
-    }
-
-    if (requirements.willing_to_learn_ai_integrations === true) {
-      if (!learning) unknowns.push("Learning goals have not been disclosed.");
-      else if (includesAny(learning.toLowerCase(), ["ai", "artificial intelligence", "integration"])) {
-        score += 5;
-        reasons.push("Learning goals mention AI or integration-related topics.");
-      } else unknowns.push("Interest in learning AI integrations needs confirmation.");
-    }
-
-    if (score >= 15 && reasons.length) scored.push({ personId: candidateId, score: Math.min(100, score), reasons, unknowns });
   }
 
   const since = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString();
@@ -269,6 +222,7 @@ export async function POST(request: NextRequest) {
     fairness_adjustment: item.fairnessAdjustment,
     reasons: item.reasons,
     unknowns: item.unknowns,
+    criterion_breakdown: item.breakdown,
   }));
   const { data: savedResults, error: resultError } = resultRows.length
     ? await admin.from("opportunity_match_results").insert(resultRows).select("id,candidate_person_id,match_score,fairness_adjustment,reasons,unknowns")
@@ -309,6 +263,7 @@ export async function POST(request: NextRequest) {
       adjustedScore: Math.max(0, result.match_score + result.fairness_adjustment),
       reasons: result.reasons,
       unknowns: result.unknowns,
+      criterionBreakdown: result.criterion_breakdown ?? [],
       contactStatus: contactStatusByPerson.get(result.candidate_person_id) ?? "not_contacted",
     })),
     searchedPeople: grouped.size,
