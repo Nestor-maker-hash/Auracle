@@ -188,6 +188,7 @@ export async function POST(request: NextRequest) {
     const matched: string[] = [];
     const unknown: string[] = [];
     const conflicts: string[] = [];
+    const mutualConflicts: string[] = [];
     const evaluate = (label: string, value: string, requested: string) => {
       if (!value.trim()) unknown.push(label + " not provided");
       else if (criterionMatch(value, requested)) matched.push(label);
@@ -211,15 +212,25 @@ export async function POST(request: NextRequest) {
     const requesterGender = requester?.gender_identity ?? "";
     if (candidate.seeking_gender_identities?.length && requesterGender &&
         !candidate.seeking_gender_identities.some((item) => genderMatches(item, requesterGender))) {
-      conflicts.push("Their stated partner preference does not include your disclosed gender identity");
+      mutualConflicts.push("Their stated partner preference does not include your disclosed gender identity");
     }
     if (requester?.height_cm !== null && requester?.height_cm !== undefined) {
-      if (candidate.preferred_height_min_cm !== null && requester.height_cm < candidate.preferred_height_min_cm) conflicts.push("Your height is outside their stated preference");
+      if (candidate.preferred_height_min_cm !== null && requester.height_cm < candidate.preferred_height_min_cm) mutualConflicts.push("Your height is outside their stated preference");
       if (candidate.preferred_height_max_cm !== null && requester.height_cm > candidate.preferred_height_max_cm) conflicts.push("Your height is outside their stated preference");
     }
-    if (conflicts.length) continue;
+    const requesterAppearance = requester?.appearance_description ?? "";
+    const requesterLocation = requester?.location_label ?? "";
+    if (candidate.preferred_appearance_description && requesterAppearance &&
+        !criterionMatch(candidate.preferred_appearance_description, requesterAppearance)) {
+      mutualConflicts.push("Your self-described appearance does not match their stated preference");
+    }
+    if (candidate.preferred_location_label && requesterLocation &&
+        !criterionMatch(candidate.preferred_location_label, requesterLocation)) {
+      mutualConflicts.push("Your location does not match their stated preference");
+    }
+    if (mutualConflicts.length) continue;
     const score = Math.round((matched.length / criteriaCount) * 100);
-    matches.push({ candidate, score, matched, unknown });
+    matches.push({ candidate, score, matched, unknown, conflicts });
   }
 
   matches.sort((a, b) => b.score - a.score || tieBreak(a.candidate.person_id).localeCompare(tieBreak(b.candidate.person_id)));
@@ -235,7 +246,7 @@ export async function POST(request: NextRequest) {
     searchedOptedInProfiles: candidates.length,
     matchingProfiles: matches.length,
     criteria: { genderIdentity, heightDescription, minHeightCm: minHeight, appearance, relationshipIntent, location },
-    results: top.map(({ candidate, score, matched, unknown }) => {
+    results: top.map(({ candidate, score, matched, unknown, conflicts }) => {
       const publicProfile = publicByPerson.get(candidate.person_id);
       return {
         displayName: candidate.display_name,
@@ -251,6 +262,7 @@ export async function POST(request: NextRequest) {
         score,
         matchedCriteria: matched,
         unknowns: unknown,
+        conflicts,
       };
     }),
   });
