@@ -398,3 +398,91 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
   .send-button { width: 36px; height: 36px; flex: 0 0 36px; }
   .inbox-message-list { min-height: 120px; max-height: min(48dvh, 420px); }
 }
+
+
+/* Keep both chat composers inside the visible area when the native keyboard opens. */
+@media (max-width: 760px) {
+  .app-shell,
+  .main-panel {
+    min-height: var(--auracle-visual-viewport-height, 100dvh);
+  }
+
+  .main-panel {
+    height: var(--auracle-visual-viewport-height, 100dvh);
+    max-height: var(--auracle-visual-viewport-height, 100dvh);
+    overflow: hidden;
+  }
+
+  .conversation {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 110px;
+  }
+
+  .composer-wrap {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: var(--auracle-visual-viewport-bottom, 0px);
+    transform: translateX(-50%);
+    width: min(740px, calc(100% - 20px));
+    max-height: calc(var(--auracle-visual-viewport-height, 100dvh) - 72px);
+    overflow-y: auto;
+    margin: 0;
+    padding: 8px 0 max(6px, env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .98);
+  }
+
+  .composer {
+    width: 100%;
+    padding: 8px 10px;
+  }
+
+  .composer textarea {
+    min-height: 40px;
+    max-height: min(22dvh, 150px);
+    overflow-y: auto;
+    font-size: 16px;
+  }
+
+  .composer-bottom {
+    min-height: 36px;
+  }
+
+  .disclaimer {
+    margin: 5px 0 0;
+  }
+
+  .inbox-chat {
+    min-height: 0;
+    padding-bottom: 105px;
+  }
+
+  .inbox-message-list {
+    min-height: 0;
+    max-height: none;
+    padding-bottom: 18px;
+    overflow-y: auto;
+  }
+
+  .inbox-composer {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: var(--auracle-visual-viewport-bottom, 0px);
+    transform: translateX(-50%);
+    width: min(700px, calc(100% - 20px));
+    margin: 0;
+    padding: 9px 10px max(8px, env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .98);
+    box-shadow: 0 -8px 18px rgba(30, 45, 30, .08);
+  }
+
+  .inbox-composer textarea {
+    min-height: 42px;
+    max-height: min(20dvh, 120px);
+    overflow-y: auto;
+    font-size: 16px;
+  }
+}
