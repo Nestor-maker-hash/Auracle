@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createHash } from "node:crypto";
 import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -21,6 +22,10 @@ type PublicProfileSearchRow = {
   website_url: string | null;
 };
 type SearchCriterion = { label: string; terms: string[]; weight: number };
+function tieBreak(personId: string) {
+  const day = new Date().toISOString().slice(0, 10);
+  return createHash("sha256").update(day + ":" + personId).digest("hex").slice(0, 16);
+}
 function normalize(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9+#.]+/g, " ").trim();
 }
@@ -140,7 +145,9 @@ export async function POST(request: NextRequest) {
   ranked.sort((a, b) =>
     b.score - a.score ||
     a.unknowns.length - b.unknowns.length ||
-    String(a.profile.display_name ?? "").localeCompare(String(b.profile.display_name ?? ""))
+    (effectiveCriteria.length
+      ? tieBreak(a.profile.person_id).localeCompare(tieBreak(b.profile.person_id))
+      : String(a.profile.display_name ?? "").localeCompare(String(b.profile.display_name ?? "")))
   );
   const results = ranked.slice(0, 20).map(({ profile, score, matchedCriteria, unknowns, conflicts }) => ({
     displayName: profile.display_name,
