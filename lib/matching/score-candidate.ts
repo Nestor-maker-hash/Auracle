@@ -35,17 +35,11 @@ export function scoreCandidateMatch(
   const learningNeed = requirements.willing_to_learn_ai_integrations === true;
   const criteria: Array<{key:string;label:string;need:string;candidate:string;kind:"text"|"skills"|"hours"|"remote";weight:number}> = [];
   if (role) criteria.push({key:"role",label:"Role",need:role,candidate:[facts.get("role"),facts.get("occupation"),facts.get("professional_summary"),facts.get("experience_summary")].filter(Boolean).join(" "),kind:"text",weight:1});
-  if (skills.length) criteria.push({key:"skills",label:"Skills",need:skills.join(", "),candidate:facts.get("skills") ?? "",kind:"skills",weight:1});
+  for (const skill of skills) criteria.push({key:"skill_"+skill.toLowerCase().replace(/[^a-z0-9]+/g,"_"),label:"Skill: "+skill,need:skill,candidate:facts.get("skills") ?? "",kind:"skills",weight:1});
   if (experienceNeed) criteria.push({key:"experience",label:"Experience level",need:experienceNeed,candidate:facts.get("experience_level") ?? "",kind:"text",weight:1});
   if (weeklyHours) criteria.push({key:"availability",label:"Availability",need:String(weeklyHours)+" hours per week",candidate:facts.get("availability") ?? "",kind:"hours",weight:1});
   if (remoteNeed) criteria.push({key:"work_mode",label:"Work arrangement",need:"Remote",candidate:[facts.get("work_preferences"),facts.get("location_preference")].filter(Boolean).join(" "),kind:"remote",weight:1});
   if (learningNeed) criteria.push({key:"learning",label:"Learning interest",need:"AI integrations",candidate:facts.get("learning_goals") ?? "",kind:"text",weight:1});
-  if (!criteria.length && opportunitySummary.trim()) {
-    const roleGuess = opportunitySummary.match(/(?:looking for|need|seeking|find|hire)\s+(?:an?\s+)?([a-z][a-z0-9 +#.-]{2,50}?)(?:\s+who\s+|,|\.|$)/i)?.[1]?.trim();
-    if (roleGuess && !/people|person|candidate|someone/i.test(roleGuess)) {
-      criteria.push({key:"role",label:"Role",need:roleGuess,candidate:[facts.get("role"),facts.get("occupation"),facts.get("professional_summary"),facts.get("experience_summary")].filter(Boolean).join(" "),kind:"text",weight:1});
-    }
-  }
   const totalWeight = criteria.reduce((sum, item) => sum + item.weight, 0) || 1;
   const breakdown: MatchCriterion[] = criteria.map((criterion) => {
     const candidate = criterion.candidate.toLowerCase();
