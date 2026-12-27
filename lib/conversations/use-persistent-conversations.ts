@@ -172,7 +172,19 @@ export function usePersistentConversations() {
           [saved, ...(assistant ? [assistant] : [])],
         ),
       }));
-      if (payload.aiError) setError("Your message was saved, but AURACLE could not complete a response. Please try again.");
+      if (payload.aiError) {
+        const messages: Record<string, string> = {
+          AI_PROVIDER_RATE_LIMITED: "AURACLE's AI provider is temporarily rate-limited. Your message is saved; please try again shortly.",
+          AI_PROVIDER_UNAVAILABLE: "AURACLE could not reach its AI provider. Your message is saved; please try again shortly.",
+          AI_PROVIDER_REQUEST_FAILED: "AURACLE's AI provider rejected the request. Your message is saved; please try again.",
+          AI_PROVIDER_INVALID_RESPONSE: "AURACLE received an invalid response from its AI provider. Your message is saved; please try again.",
+          AI_PROVIDER_EMPTY_RESPONSE: "AURACLE's AI provider returned an empty response. Your message is saved; please try again.",
+          ASSISTANT_MESSAGE_PERSISTENCE_FAILED: "AURACLE generated a response but could not save it. Your original message is safe; please retry.",
+          ASSISTANT_RESPONSE_FINALIZATION_FAILED: "AURACLE generated a response but could not finish saving its reply. Your original message is safe; please retry.",
+          AI_PROVIDER_NOT_CONFIGURED: "AURACLE's AI provider is not configured on the server. Your message is saved.",
+        };
+        setError(messages[payload.aiError] ?? `Your message was saved, but AURACLE could not complete its response (${payload.aiError}). Please try again.`);
+      }
       setConversations((current) => current.map((item) => item.id === conversationId
         ? { ...item, title: item.title === "New conversation" ? titleFrom(content) : item.title, updatedAt: Date.now() }
         : item));
