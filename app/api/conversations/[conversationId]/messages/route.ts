@@ -49,6 +49,19 @@ function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage
     .slice(0, 500);
   return combined || userMessage.trim().slice(0, 500);
 }
+function extractRequestedMemberName(message: string) {
+  const match = message.match(/\\b(?:named|name is|called)\\s+([a-z][a-z'-]{1,39})\\b/i);
+  return match?.[1]?.trim() ?? "";
+}
+
+function searchQueryWithoutName(message: string) {
+  return message
+    .replace(/\\b(?:named|name is|called)\\s+[a-z][a-z'-]{1,39}\\b/ig, " ")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .slice(0, 500);
+}
+
 function isOrdinaryConversationOnly(message: string) {
   const text = message.trim().toLowerCase().replace(/[.!?…]+$/g, "").trim();
   return /^(?:i love you|love you|thank you|thanks|thx|good morning|good afternoon|good evening|hello|hi|hey|how are you|i am fine|i'm fine|okay|ok|got it|nice|lol|haha|hahaha|good night)$/.test(text);
@@ -416,8 +429,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
       })()
     : immediateMemberSearchQuery
       ? await (async () => {
+          const requestedName = extractRequestedMemberName(content);
           const toolResult = await registry.execute("search_members", {
-            query: immediateMemberSearchQuery,
+            name: requestedName,
+            query: searchQueryWithoutName(immediateMemberSearchQuery),
           }, toolContext, async () => false);
           const data = toolResult.data && typeof toolResult.data === "object"
             ? toolResult.data as { results?: unknown[]; searchedPublishedProfiles?: number }
@@ -442,6 +457,25 @@ export async function POST(request: NextRequest, context: RouteContext) {
         async () => false,
         privateOpportunityContext,
       );
+
+  // Search claims are server-authored from verified database results. Never
+  // allow model prose to invent candidate names or profile URLs after a search.
+  const verifiedMemberSearch = result.toolResults.find((item) =>
+    item.status === "success" && item.data && typeof item.data === "object" &&
+    (item.data as Record<string, unknown>).searchType === "published_profile_request_match"
+  );
+  if (verifiedMemberSearch && (result.status === "complete" || result.status === "needs_clarification")) {
+    const data = verifiedMemberSearch.data as {
+      results?: unknown[];
+      searchedPublishedProfiles?: number;
+      matchingPublishedProfiles?: number;
+    };
+    const resultCount = Array.isArray(data.results) ? data.results.length : 0;
+    const matchedCount = typeof data.matchingPublishedProfiles === "number" ? data.matchingPublishedProfiles : resultCount;
+    result.message = resultCount
+      ? `I searched ${typeof data.searchedPublishedProfiles === "number" ? data.searchedPublishedProfiles : "the"} eligible published profiles and found ${matchedCount} matching profile${matchedCount === 1 ? "" : "s"}. Candidate details below come directly from those database records; anything not stated remains unknown.`
+      : "I searched the eligible published profiles and found no matching profile. I won't invent candidates or profile links.";
+  }
 
   if (result.status === "failed" || result.status === "unavailable") {
     const aiError = result.status === "unavailable"
