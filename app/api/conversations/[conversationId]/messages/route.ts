@@ -11,31 +11,36 @@ import { AIToolRegistry } from "@/lib/ai/tool-registry";
 import { AI_CONSTITUTION_VERSION } from "@/lib/ai/policy";
 import type { AIMessage } from "@/lib/ai/types";
 function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage[]) {
-  // A clear natural-language discovery command is actionable without a
-  // pre-existing opportunity or a completed engagement/compensation form.
+  // Explicit discovery requests always start from the current utterance.
+  // Never mix an earlier, unrelated search into a new request.
   const explicitSearch = /\b(?:find|search|match|source)\b/i.test(userMessage);
-  const priorSearchWasShown = history.some((item) => item.role === "assistant" &&
-    /(?:I searched .*published profiles|closest matches)/i.test(item.content));
   const normalizedMessage = userMessage.trim().toLowerCase();
-  // A short reply refines an active search only when it contains an actual
-  // filter/preference signal. Do not reinterpret "are you sure?", "thanks",
-  // frustration, or casual conversation as a new search.
-  const isLikelySearchRefinement = /\\b(?:part[- ]?time|full[- ]?time|remote|onsite|hybrid|beginner|junior|senior|experienced|entry[- ]?level|freelance|contract|permanent|internship|male|female|any gender|near me|nearby|online|worldwide|in [a-z][a-z .'-]{1,40}|under \\d{2}|over \\d{2}|between \\d{2} and \\d{2})\\b/i.test(normalizedMessage);
-  const isShortRefinement = normalizedMessage.split(/\\s+/).length <= 8 &&
+  const priorSearchWasShown = history.some((item) => item.role === "assistant" &&
+    /(?:I searched .*published profiles|closest matches|potentially relevant matches)/i.test(item.content));
+
+  // Only clear filter statements can refine an active search. In particular,
+  // bare identity statements ("I'm female") and casual replies are not filters.
+  const isLikelySearchRefinement = /\b(?:part[- ]?time|full[- ]?time|remote|onsite|hybrid|beginner|junior|senior|experienced|entry[- ]?level|freelance|contract|permanent|internship|near me|nearby|online|worldwide|in [a-z][a-z .'-]{1,40}|under \d{2}|over \d{2}|between \d{2} and \d{2})\b/i.test(normalizedMessage);
+  const isShortRefinement = normalizedMessage.split(/\s+/).length <= 8 &&
     isLikelySearchRefinement && priorSearchWasShown;
   if (!explicitSearch && !isShortRefinement) return null;
-  const userHistory = history.filter((item) => item.role === "user").map((item) => item.content);
-  let lastSearchIndex = -1;
-  for (let index = userHistory.length - 1; index >= 0; index -= 1) {
-    if (/\b(?:find|search|match|source)\b/i.test(userHistory[index]) &&
-        userHistory[index].trim().split(/\s+/).length >= 3) {
-      lastSearchIndex = index;
-      break;
+
+  // For a new explicit request, search exactly what the user just asked.
+  // For a filter-only follow-up, combine it with the latest active search.
+  let relevant = [userMessage];
+  if (!explicitSearch) {
+    const userHistory = history.filter((item) => item.role === "user").map((item) => item.content);
+    let lastSearchIndex = -1;
+    for (let index = userHistory.length - 1; index >= 0; index -= 1) {
+      if (/\b(?:find|search|match|source)\b/i.test(userHistory[index]) &&
+          userHistory[index].trim().split(/\s+/).length >= 3) {
+        lastSearchIndex = index;
+        break;
+      }
     }
+    if (lastSearchIndex >= 0) relevant = [...userHistory.slice(lastSearchIndex), userMessage];
   }
-  const relevant = lastSearchIndex >= 0
-    ? [...userHistory.slice(lastSearchIndex), userMessage]
-    : [userMessage];
+
   const combined = relevant.join(" ").toLowerCase()
     .replace(/\b(?:fuck|damn|just|please|find|search|match|source|me|em|with|for|a|an|the|i|need|looking|right|away|someone|somebody|who|can|could)\b/g, " ")
     .replace(/[^a-z0-9+#.\s-]/g, " ")
@@ -44,7 +49,6 @@ function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage
     .slice(0, 500);
   return combined || userMessage.trim().slice(0, 500);
 }
-
 function isOrdinaryConversationOnly(message: string) {
   const text = message.trim().toLowerCase().replace(/[.!?…]+$/g, "").trim();
   return /^(?:i love you|love you|thank you|thanks|thx|good morning|good afternoon|good evening|hello|hi|hey|how are you|i am fine|i'm fine|okay|ok|got it|nice|lol|haha|hahaha|good night)$/.test(text);
