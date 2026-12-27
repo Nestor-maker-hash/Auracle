@@ -1,5 +1,5 @@
-export const AI_CONSTITUTION_VERSION = "0.3.0";
-export const AI_TOOL_CONTRACT_VERSION = "0.2.0";
+export const AI_CONSTITUTION_VERSION = "0.4.0";
+export const AI_TOOL_CONTRACT_VERSION = "0.3.0";
 export const MAX_TOOL_ROUNDS = 4;
 export const MAX_TOOL_CALLS_PER_ROUND = 8;
 export const MAX_MESSAGES_PER_TURN = 30;
