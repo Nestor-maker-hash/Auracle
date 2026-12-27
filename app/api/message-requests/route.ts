@@ -30,7 +30,7 @@ export async function GET() {
   const opportunityIds = Array.from(new Set([
     ...(data ?? []).map((item) => item.opportunity_id),
     ...(threads ?? []).map((item) => item.opportunity_id),
-  ]));
+  ].filter((id): id is string => typeof id === "string" && id.length > 0)));
   const { data: opportunities } = opportunityIds.length
     ? await admin.from("opportunity_drafts").select("id,summary,intent_type").in("id", opportunityIds)
     : { data: [] };
@@ -113,13 +113,69 @@ export async function POST(request: NextRequest) {
   }
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid message request." }, { status: 400 });
   const input = body as Record<string, unknown>;
+  const recipientPersonId = typeof input.recipientPersonId === "string" ? input.recipientPersonId : "";
   const matchResultId = typeof input.matchResultId === "string" ? input.matchResultId : "";
   const message = typeof input.message === "string" ? input.message.trim() : "";
-  if (!UUID.test(matchResultId) || message.length < 1 || message.length > 4000) {
-    return NextResponse.json({ error: "A match and a 1–4,000 character message are required." }, { status: 400 });
+  if (message.length < 1 || message.length > 4000) {
+    return NextResponse.json({ error: "A 1–4,000 character message is required." }, { status: 400 });
   }
 
   const admin = createAdminClient();
+
+  // Direct contact from a published public profile does not require an opportunity or match record.
+  if (recipientPersonId) {
+    if (!UUID.test(recipientPersonId)) {
+      return NextResponse.json({ error: "A valid public profile recipient is required." }, { status: 400 });
+    }
+    if (recipientPersonId === personId) {
+      return NextResponse.json({ error: "You cannot send a message request to yourself." }, { status: 400 });
+    }
+
+    const { data: profile } = await admin.from("person_public_profiles")
+      .select("person_id")
+      .eq("person_id", recipientPersonId)
+      .eq("is_published", true)
+      .maybeSingle();
+    if (!profile) {
+      return NextResponse.json({ error: "This public profile is no longer available." }, { status: 404 });
+    }
+
+    const { data: existing } = await admin.from("message_requests")
+      .select("id,status")
+      .eq("sender_person_id", personId)
+      .eq("recipient_person_id", recipientPersonId)
+      .is("opportunity_id", null)
+      .in("status", ["pending", "accepted"])
+      .maybeSingle();
+    if (existing) {
+      return NextResponse.json({
+        error: existing.status === "accepted"
+          ? "You are already connected. Open your Inbox to continue the conversation."
+          : "Your message request is already waiting for a response.",
+        request: existing,
+      }, { status: 409 });
+    }
+
+    const { data: created, error } = await admin.from("message_requests").insert({
+      match_result_id: null,
+      opportunity_id: null,
+      sender_person_id: personId,
+      recipient_person_id: recipientPersonId,
+      message,
+      status: "pending",
+    }).select("id,status,created_at").single();
+    if (error || !created) {
+      if (error?.code === "23505") {
+        return NextResponse.json({ error: "A message request is already active with this member." }, { status: 409 });
+      }
+      return NextResponse.json({ error: "Unable to send this message request." }, { status: 500 });
+    }
+    return NextResponse.json({ request: created }, { status: 201 });
+  }
+
+  if (!UUID.test(matchResultId)) {
+    return NextResponse.json({ error: "A valid match or public profile recipient is required." }, { status: 400 });
+  }
   const { data: match } = await admin.from("opportunity_match_results")
     .select("id,candidate_person_id,run_id")
     .eq("id", matchResultId)
