@@ -164,14 +164,17 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   const { data: requester } = await admin.from("relationship_discovery_profiles")
-    .select("gender_identity,height_cm,appearance_description,location_label")
+    .select("discovery_enabled,gender_identity,height_cm,appearance_description,location_label")
     .eq("person_id", personId).maybeSingle();
+  if (!requester?.discovery_enabled) {
+    return NextResponse.json({ error: "Enable Relationship Discovery in My Intelligence before searching. Both people must opt in." }, { status: 403 });
+  }
 
   const candidates: RelationshipProfile[] = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await admin.from("relationship_discovery_profiles")
-      .select("person_id,discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,height_description,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm")
+      .select("person_id,discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,height_description,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm,preferred_appearance_description,preferred_location_label")
       .eq("discovery_enabled", true)
       .neq("person_id", personId)
       .order("person_id", { ascending: true })
