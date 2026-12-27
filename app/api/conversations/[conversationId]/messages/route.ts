@@ -529,7 +529,4 @@ export async function POST(request: NextRequest, context: RouteContext) {
     });
     return NextResponse.json({ message, aiError: "ASSISTANT_RESPONSE_FINALIZATION_FAILED" }, { status: 201 });
   }
-} catch {
-    return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
-  }
 }
