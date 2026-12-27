@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string; action_payload?: { discoveryMatches?: ConversationDiscoveryMatch[]; publicProfileMatches?: ConversationPublicProfileMatch[]; profileAction?: ConversationProfileAction | null } | null };
+type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string; action_payload?: { discoveryMatches?: ConversationDiscoveryMatch[]; publicProfileMatches?: ConversationPublicProfileMatch[]; relationshipMatches?: ConversationRelationshipMatch[]; profileAction?: ConversationProfileAction | null } | null };
 type StoredConversation = { id: string; title: string; created_at: string; updated_at: string };
 export type ConversationDiscoveryMatch = {
   id: string;
@@ -23,6 +23,20 @@ export type ConversationPublicProfileMatch = {
   experience: string | null;
   publicProfileUrl: string;
   relevance: number;
+};
+export type ConversationRelationshipMatch = {
+  displayName: string;
+  aboutMe: string;
+  genderIdentity: string;
+  heightCm: number | null;
+  heightDescription: string;
+  appearanceDescription: string;
+  relationshipIntent: string;
+  location: string;
+  publicProfileUrl: string | null;
+  score: number;
+  matchedCriteria: string[];
+  unknowns: string[];
 };
 export type ConversationProfileAction = { status: "saved_private_draft" | "preview_only"; message: string };
 export type ConversationMessage = {
