@@ -168,11 +168,22 @@ export async function POST() {
   if (existingError) return NextResponse.json({ error: "Unable to check your existing profile." }, { status: 500 });
 
   if (existing?.is_published) {
+    const privateDraft = {
+      profile: draft,
+      evidence,
+      generated_at: new Date().toISOString(),
+    };
+    const { error: draftSaveError } = await admin.from("person_public_profiles")
+      .update({ private_draft: privateDraft })
+      .eq("person_id", personId);
+    if (draftSaveError) {
+      return NextResponse.json({ error: "I prepared the profile update, but couldn't save the private draft." }, { status: 500 });
+    }
     return NextResponse.json({
-      status: "preview_only",
+      status: "saved_private_draft",
       draft,
       evidence,
-      message: "I prepared a conservative update using only direct statements about you. Review the source evidence before applying it; your live profile was not changed.",
+      message: "I saved a new private profile draft for you to review. Your published profile has not been changed, and matching settings remain untouched.",
     });
   }
 
