@@ -128,9 +128,9 @@ export async function POST(request: NextRequest) {
       for (const criterion of effectiveCriteria) {
         totalWeight += criterion.weight;
         const exactMatch = criterion.terms.some((term) => hasTerm(text, term));
-        const profileTokens = new Set(text.split(/\\s+/).filter(Boolean));
+        const profileTokens = new Set(text.split(/\s+/).filter(Boolean));
         const bestTokenCoverage = Math.max(0, ...criterion.terms.map((term) => {
-          const tokens = [...new Set(normalize(term).split(/\\s+/).filter((token) => token.length > 1))];
+          const tokens = [...new Set(normalize(term).split(/\s+/).filter((token) => token.length > 1))];
           return tokens.length ? tokens.filter((token) => profileTokens.has(token)).length / tokens.length : 0;
         }));
         // Exact phrase or a meaningful partial overlap can establish relevance.
