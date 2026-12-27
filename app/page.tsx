@@ -789,6 +789,28 @@ export default function Home() {
                         <button className="record-action chat-review-profile" onClick={() => { setShowDiscover(false); setShowInbox(false); setShowIntelligence(true); setProfileError(""); }}>Review profile <ArrowUpRight size={14} /></button>
                       </div>
                     )}
+                    {message.role === "assistant" && message.publicProfileMatches && message.publicProfileMatches.length > 0 && (
+                      <div className="chat-discovery-actions">
+                        <div className="chat-discovery-heading">
+                          <strong>Public profiles found</strong>
+                          <span>{message.publicProfileMatches.length} relevant {message.publicProfileMatches.length === 1 ? "profile" : "profiles"}</span>
+                        </div>
+                        {message.publicProfileMatches.map((match, index) => (
+                          <div className="chat-match-action-card" key={match.publicProfileUrl}>
+                            <div className="chat-match-action-top">
+                              <strong>{match.displayName}</strong>
+                              <span>{index + 1} of {message.publicProfileMatches?.length}</span>
+                            </div>
+                            {match.headline && <p>{match.headline}</p>}
+                            {match.bio && <p>{match.bio}</p>}
+                            {match.location && <p>{match.location}</p>}
+                            {match.skills && match.skills.length > 0 && <p>{match.skills.slice(0, 8).join(" · ")}</p>}
+                            {match.experience && <p>{match.experience}</p>}
+                            <Link className="record-action" href={match.publicProfileUrl}>View public profile <ArrowUpRight size={14} /></Link>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {message.role === "assistant" && message.discoveryMatches && message.discoveryMatches.length > 0 && (
                       <div className="chat-discovery-actions">
                         <div className="chat-discovery-heading"><strong>Matches found</strong><span>{message.discoveryMatches.length} potential {message.discoveryMatches.length === 1 ? "match" : "matches"}</span></div>
