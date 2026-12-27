@@ -110,11 +110,12 @@ type OpportunityDraft = {
 };
 
 type ProfileFieldEvidence = { field: string; sourceMessageId: string; excerpt: string; basis: string };
+type PrivateProfileDraft = { profile: Partial<PublicProfileDraft>; evidence: ProfileFieldEvidence[]; generated_at: string };
 type PublicProfileDraft = {
   slug: string; display_name: string; headline: string; bio: string; location_label: string;
   experience_summary: string; experience_level: string; availability: string; skills: string[]; interests: string[]; languages: string[];
   services: string[]; products: string[]; work_preferences: string[];
-  portfolio_url: string; website_url: string; is_published: boolean; allow_matching: boolean; profile_field_evidence?: ProfileFieldEvidence[];
+  portfolio_url: string; website_url: string; is_published: boolean; allow_matching: boolean; profile_field_evidence?: ProfileFieldEvidence[]; private_draft?: PrivateProfileDraft | null;
 };
 const emptyPublicProfile: PublicProfileDraft = {
   slug: "", display_name: "", headline: "", bio: "", location_label: "", experience_summary: "",
@@ -804,7 +805,7 @@ export default function Home() {
                     {message.role === "assistant" && message.profileAction && (
                       <div className="chat-profile-action-card">
                         <div className="chat-profile-action-copy"><strong>{message.profileAction.status === "saved_private_draft" ? "Your profile draft is ready" : "Your profile update is ready to review"}</strong><p>{message.profileAction.message}</p></div>
-                        <button className="record-action chat-review-profile" onClick={() => { setShowDiscover(false); setShowInbox(false); setShowIntelligence(true); setProfileError(""); }}>Review profile <ArrowUpRight size={14} /></button>
+                        <button className="record-action chat-review-profile" onClick={() => openIntelligence()}>Review profile <ArrowUpRight size={14} /></button>
                       </div>
                     )}
                     {message.role === "assistant" && message.publicProfileMatches && message.publicProfileMatches.length > 0 && (
@@ -904,6 +905,17 @@ export default function Home() {
               <span>{intelligenceLoading ? "Loading your private intelligence…" : `${intelligenceFacts.length} facts · ${opportunityDrafts.length} opportunity drafts`}</span>
             </div>
             {intelligenceError && <div className="empty-facts" role="alert"><strong>Unable to load intelligence</strong><p>{intelligenceError}</p></div>}
+            {publicProfile.private_draft && (
+              <div className="intelligence-section private-profile-draft">
+                <div className="section-heading"><h3>Private profile draft</h3><span>Not published</span></div>
+                <p className="profile-editor-note">AURACLE has prepared a new version. Your current published profile remains unchanged until you review and save changes.</p>
+                {publicProfile.private_draft.profile.headline && <div className="dashboard-row"><strong>Headline</strong><span>{publicProfile.private_draft.profile.headline}</span></div>}
+                {publicProfile.private_draft.profile.bio && <div className="dashboard-row"><strong>About</strong><span>{publicProfile.private_draft.profile.bio}</span></div>}
+                {publicProfile.private_draft.profile.skills?.length ? <div className="dashboard-row"><strong>Skills</strong><span>{publicProfile.private_draft.profile.skills.join(", ")}</span></div> : null}
+                {publicProfile.private_draft.profile.services?.length ? <div className="dashboard-row"><strong>Services</strong><span>{publicProfile.private_draft.profile.services.join(", ")}</span></div> : null}
+                {publicProfile.private_draft.evidence?.length > 0 && <p className="record-note">{publicProfile.private_draft.evidence.length} source evidence items saved privately.</p>}
+              </div>
+            )}
             <div className="intelligence-section public-profile-editor">
               <div className="section-heading"><h3>Public profile</h3><span>{publicProfile.is_published ? "Published" : "Private draft"}</span></div>
               <p className="profile-editor-note">Choose what other members can see. AURACLE can use this published information for matching only when you separately enable matching below.</p>
