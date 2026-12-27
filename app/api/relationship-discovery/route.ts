@@ -51,6 +51,17 @@ function criterionMatch(candidateValue: string, requestedValue: string) {
   const requested = tokens(requestedValue);
   return requested.length > 0 && requested.some((part) => candidate.includes(part));
 }
+function genderMatches(candidateValue: string, requestedValue: string) {
+  const aliases = [
+    ["woman", "women", "female", "girl", "girls"],
+    ["man", "men", "male", "boy", "boys"],
+    ["nonbinary", "non binary", "non-binary"],
+  ];
+  const candidate = normalize(candidateValue);
+  const requested = normalize(requestedValue);
+  const group = aliases.find((items) => items.some((item) => normalize(item) === requested || candidate.includes(normalize(item))));
+  return group ? group.some((item) => candidate.includes(normalize(item))) : criterionMatch(candidateValue, requestedValue);
+}
 function tieBreak(personId: string) {
   const day = new Date().toISOString().slice(0, 10);
   return createHash("sha256").update(day + ":" + personId).digest("hex").slice(0, 12);
@@ -156,17 +167,24 @@ export async function POST(request: NextRequest) {
     .select("gender_identity,height_cm,appearance_description,location_label")
     .eq("person_id", personId).maybeSingle();
 
-  const { data: candidates, error } = await admin.from("relationship_discovery_profiles")
-    .select("person_id,discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,height_description,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm")
-    .eq("discovery_enabled", true)
-    .neq("person_id", personId)
-    .limit(5000);
-  if (error) return NextResponse.json({ error: "Unable to search opted-in relationship profiles." }, { status: 500 });
+  const candidates: RelationshipProfile[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await admin.from("relationship_discovery_profiles")
+      .select("person_id,discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,height_description,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm")
+      .eq("discovery_enabled", true)
+      .neq("person_id", personId)
+      .order("person_id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) return NextResponse.json({ error: "Unable to search opted-in relationship profiles." }, { status: 500 });
+    const page = (data ?? []) as RelationshipProfile[];
+    candidates.push(...page);
+    if (page.length < pageSize) break;
+  }
 
   const criteriaCount = [genderIdentity, heightDescription, appearance, relationshipIntent, location].filter(Boolean).length + (minHeight !== null ? 1 : 0);
   const matches: Array<{ candidate: RelationshipProfile; score: number; matched: string[]; unknown: string[]; conflicts: string[] }> = [];
-  for (const raw of candidates ?? []) {
-    const candidate = raw as RelationshipProfile;
+  for (const candidate of candidates) {
     const matched: string[] = [];
     const unknown: string[] = [];
     const conflicts: string[] = [];
@@ -175,7 +193,11 @@ export async function POST(request: NextRequest) {
       else if (criterionMatch(value, requested)) matched.push(label);
       else conflicts.push(label + " does not match the requested preference");
     };
-    if (genderIdentity) evaluate("Gender identity", candidate.gender_identity, genderIdentity);
+    if (genderIdentity) {
+      if (!candidate.gender_identity.trim()) unknown.push("Gender identity not provided");
+      else if (genderMatches(candidate.gender_identity, genderIdentity)) matched.push("Gender identity");
+      else conflicts.push("Gender identity does not match the requested preference");
+    }
     if (heightDescription) evaluate("Height description", candidate.height_description, heightDescription);
     if (minHeight !== null) {
       if (candidate.height_cm === null || candidate.height_cm === undefined) unknown.push("Height not provided");
@@ -188,7 +210,7 @@ export async function POST(request: NextRequest) {
 
     const requesterGender = requester?.gender_identity ?? "";
     if (candidate.seeking_gender_identities?.length && requesterGender &&
-        !candidate.seeking_gender_identities.some((item) => normalize(item) === normalize(requesterGender))) {
+        !candidate.seeking_gender_identities.some((item) => genderMatches(item, requesterGender))) {
       conflicts.push("Their stated partner preference does not include your disclosed gender identity");
     }
     if (requester?.height_cm !== null && requester?.height_cm !== undefined) {
@@ -210,7 +232,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     searchType: "relationship_discovery",
-    searchedOptedInProfiles: candidates?.length ?? 0,
+    searchedOptedInProfiles: candidates.length,
     matchingProfiles: matches.length,
     criteria: { genderIdentity, heightDescription, minHeightCm: minHeight, appearance, relationshipIntent, location },
     results: top.map(({ candidate, score, matched, unknown }) => {
