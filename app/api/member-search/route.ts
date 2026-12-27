@@ -18,24 +18,50 @@ export async function POST(request: NextRequest) {
   const query = typeof input.query === "string" ? input.query.trim().slice(0,300) : "";
   if (!name && !query) return NextResponse.json({ error: "Provide a member name or public profile search phrase." }, { status: 400 });
   const admin = createAdminClient();
-  const { data, error } = await admin.from("person_public_profiles")
-    .select("slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,is_published")
-    .eq("is_published", true).neq("person_id", personId).limit(2000);
-  if (error) return NextResponse.json({ error: "Unable to search published member profiles." }, { status: 500 });
-  const nameNeedle = normalize(name), queryNeedles = normalize(query).split(" ").filter((part)=>part.length>1);
-  const matches = (data ?? []).map((profile) => {
-    const publicText = normalize([profile.display_name,profile.headline,profile.bio,profile.experience_summary,...(profile.skills??[]),...(profile.interests??[]),...(profile.services??[]),...(profile.products??[])].join(" "));
-    const nameMatch = !nameNeedle || normalize(profile.display_name).includes(nameNeedle);
-    const queryHits = queryNeedles.filter((part)=>publicText.includes(part));
-    const queryMatch = !queryNeedles.length || queryHits.length>0;
-    return {profile, nameMatch, queryMatch, relevance: queryHits.length};
-  }).filter((item)=>item.nameMatch && item.queryMatch)
-    .sort((a,b)=>b.relevance-a.relevance || a.profile.display_name.localeCompare(b.profile.display_name))
-    .slice(0,20)
-    .map(({profile,relevance})=>({
-      displayName:profile.display_name, headline:profile.headline, bio:profile.bio,
-      location:profile.location_label, skills:profile.skills, experience:profile.experience_summary,
-      publicProfileUrl:"/p/"+profile.slug, relevance,
-    }));
-  return NextResponse.json({ results:matches, searchedPublishedProfiles:data?.length ?? 0, searchType:"published_profile_lookup" });
+  const nameNeedle = normalize(name);
+  const queryNeedles = [...new Set(normalize(query).split(" ").filter((part) => part.length > 1))];
+  const ranked: Array<{ profile: Record<string, any>; relevance: number; matchedTerms: string[] }> = [];
+  let scanned = 0;
+  const pageSize = 1000;
+  // Read every published profile in stable pages. Never silently stop at the
+  // first 2,000 profiles: the directory is the full published-profile set.
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await admin.from("person_public_profiles")
+      .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,portfolio_url,website_url,is_published")
+      .eq("is_published", true).neq("person_id", personId)
+      .order("person_id", { ascending: true }).range(offset, offset + pageSize - 1);
+    if (error) return NextResponse.json({ error: "Unable to search published member profiles." }, { status: 500 });
+    const page = data ?? [];
+    scanned += page.length;
+    for (const profile of page) {
+      const nameText = normalize(profile.display_name ?? "");
+      if (nameNeedle && !nameText.includes(nameNeedle)) continue;
+      const fields = [
+        profile.display_name, profile.headline, profile.bio, profile.location_label,
+        profile.experience_summary, ...(profile.skills ?? []), ...(profile.interests ?? []),
+        ...(profile.services ?? []), ...(profile.products ?? []),
+        profile.portfolio_url, profile.website_url,
+      ];
+      const publicText = normalize(fields.filter(Boolean).join(" "));
+      const matchedTerms = queryNeedles.filter((term) => publicText.includes(term));
+      const phraseHit = queryNeedles.length > 1 && publicText.includes(normalize(query));
+      const queryMatch = !queryNeedles.length || phraseHit || matchedTerms.length > 0;
+      if (!queryMatch) continue;
+      const coverage = queryNeedles.length ? matchedTerms.length / queryNeedles.length : 1;
+      const relevance = Math.round(coverage * 80 + (phraseHit ? 20 : 0) + (nameNeedle && nameText === nameNeedle ? 20 : 0));
+      ranked.push({ profile, relevance, matchedTerms });
+    }
+    if (page.length < pageSize) break;
+  }
+  const results = ranked.sort((a, b) =>
+    b.relevance - a.relevance || String(a.profile.display_name ?? "").localeCompare(String(b.profile.display_name ?? ""))
+  ).slice(0, 20).map(({ profile, relevance, matchedTerms }) => ({
+    displayName: profile.display_name, headline: profile.headline, bio: profile.bio,
+    location: profile.location_label, skills: profile.skills, experience: profile.experience_summary,
+    publicProfileUrl: "/p/" + profile.slug, relevance, matchedTerms,
+  }));
+  return NextResponse.json({
+    results, searchedPublishedProfiles: scanned, matchingPublishedProfiles: ranked.length,
+    searchType: "published_profile_lookup",
+  });
 }
