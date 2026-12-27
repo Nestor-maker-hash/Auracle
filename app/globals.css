@@ -486,3 +486,25 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
     font-size: 16px;
   }
 }
+
+
+/* The conversation itself scrolls; its newest content stays clear of the fixed composer. */
+.conversation {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-bottom: 120px;
+}
+
+.message-list {
+  padding-bottom: 130px;
+}
+
+@media (max-width: 760px) {
+  .conversation {
+    padding-bottom: 120px;
+  }
+
+  .message-list {
+    padding-bottom: 135px;
+  }
+}
