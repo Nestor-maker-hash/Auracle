@@ -557,8 +557,9 @@ export default function Home() {
     event?.preventDefault();
     const text = (value ?? draft).trim();
     if (!text) return;
-    const saved = await persistMessage(text);
-    if (saved) setDraft("");
+    // Clear the controlled composer immediately; the optimistic message is rendered in chat.
+    setDraft("");
+    await persistMessage(text);
   }
 
   const hasMessages = messages.length > 0;
