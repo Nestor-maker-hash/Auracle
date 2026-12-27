@@ -908,6 +908,7 @@ export default function Home() {
                             <p>{[match.genderIdentity, match.heightDescription, match.heightCm ? `${match.heightCm} cm` : "", match.appearanceDescription, match.relationshipIntent, match.location].filter(Boolean).join(" · ")}</p>
                             {match.matchedCriteria.length > 0 && <p>Matches: {match.matchedCriteria.join(" · ")}</p>}
                             {match.unknowns.length > 0 && <p className="chat-match-unknowns">Not provided: {match.unknowns.join(" · ")}</p>}
+                            {match.conflicts.length > 0 && <p className="chat-match-status">Does not match: {match.conflicts.join(" · ")}</p>}
                             {match.publicProfileUrl && <Link className="record-action" href={match.publicProfileUrl}>View public profile <ArrowUpRight size={14} /></Link>}
                           </div>
                         ))}
