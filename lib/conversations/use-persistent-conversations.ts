@@ -20,9 +20,14 @@ export type ConversationPublicProfileMatch = {
   bio: string | null;
   location: string | null;
   skills: string[] | null;
+  services: string[] | null;
+  products: string[] | null;
   experience: string | null;
   publicProfileUrl: string;
-  relevance: number;
+  score: number;
+  matchedCriteria: string[];
+  unknowns: string[];
+  conflicts: string[];
 };
 export type ConversationProfileAction = { status: "saved_private_draft" | "preview_only"; message: string };
 export type ConversationMessage = {
