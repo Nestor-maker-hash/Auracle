@@ -374,12 +374,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
         }
       : null;
 
-    const discoveryMatches = result.toolResults
+    const successfulToolData = result.toolResults
       .filter((toolResult) => toolResult.status === "success" && toolResult.data && typeof toolResult.data === "object")
-      .flatMap((toolResult) => {
-        const data = toolResult.data as { results?: unknown };
-        return Array.isArray(data.results) ? data.results : [];
-      })
+      .map((toolResult) => toolResult.data as Record<string, unknown>);
+    const discoveryMatches = successfulToolData
+      .flatMap((data) => Array.isArray(data.results) ? data.results : [])
       .filter((item): item is {
         id: string; label: string; score: number; fairnessAdjustment: number;
         adjustedScore: number; reasons: string[]; unknowns: string[]; contactStatus?: string;
@@ -387,8 +386,18 @@ export async function POST(request: NextRequest, context: RouteContext) {
         typeof (item as { id?: unknown }).id === "string" &&
         typeof (item as { adjustedScore?: unknown }).adjustedScore === "number")
       .slice(0, 20);
+    const publicProfileMatches = successfulToolData
+      .filter((data) => data.searchType === "published_profile_lookup")
+      .flatMap((data) => Array.isArray(data.results) ? data.results : [])
+      .filter((item): item is {
+        displayName: string; headline: string | null; bio: string | null; location: string | null;
+        skills: string[] | null; experience: string | null; publicProfileUrl: string; relevance: number;
+      } => !!item && typeof item === "object" &&
+        typeof (item as { displayName?: unknown }).displayName === "string" &&
+        typeof (item as { publicProfileUrl?: unknown }).publicProfileUrl === "string")
+      .slice(0, 20);
 
-    const actionPayload = { discoveryMatches, profileAction };
+    const actionPayload = { discoveryMatches, publicProfileMatches, profileAction };
     const { data: assistantMessage, error: assistantInsertError } = await admin.from("conversation_messages")
       .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
       .select("id,role,content,created_at")
