@@ -10,6 +10,27 @@ import { runAssistantTurn } from "@/lib/ai/orchestrator";
 import { AIToolRegistry } from "@/lib/ai/tool-registry";
 import { AI_CONSTITUTION_VERSION } from "@/lib/ai/policy";
 import type { AIMessage } from "@/lib/ai/types";
+function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage[]) {
+  // A clear natural-language discovery command is actionable without a
+  // pre-existing opportunity or a completed engagement/compensation form.
+  if (!/\\b(?:find|search|match|source)\\b/i.test(userMessage)) return null;
+  const userHistory = history.filter((item) => item.role === "user").map((item) => item.content);
+  const lastSearchIndex = userHistory.findLastIndex((item) =>
+    /\\b(?:find|search|match|source)\\b/i.test(item) &&
+    item.trim().split(/\\s+/).length >= 3
+  );
+  const relevant = lastSearchIndex >= 0
+    ? [...userHistory.slice(lastSearchIndex), userMessage]
+    : [userMessage];
+  const combined = relevant.join(" ").toLowerCase()
+    .replace(/\\b(?:fuck|damn|just|please|find|search|match|source|me|em|with|for|a|an|the|i|need|looking|right|away|someone|somebody|who|can|could)\\b/g, " ")
+    .replace(/[^a-z0-9+#.\\s-]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .slice(0, 500);
+  return combined || userMessage.trim().slice(0, 500);
+}
+
 function shouldExecuteProfileBuild(userMessage: string, history: AIMessage[]) {
   const current = userMessage.trim().toLowerCase();
   const explicitProfileRequest =
@@ -348,6 +369,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     conversationId,
     constitutionVersion: AI_CONSTITUTION_VERSION,
   };
+  const immediateMemberSearchQuery = buildImmediateMemberSearchQuery(content, trustedHistory);
   const result = shouldExecuteProfileBuild(content, trustedHistory)
     ? await (async () => {
         const toolResult = await registry.execute("build_public_profile", {}, toolContext, async () => false);
@@ -361,7 +383,27 @@ export async function POST(request: NextRequest, context: RouteContext) {
           toolResults: [toolResult],
         };
       })()
-    : await runAssistantTurn(
+    : immediateMemberSearchQuery
+      ? await (async () => {
+          const toolResult = await registry.execute("search_members", {
+            query: immediateMemberSearchQuery,
+          }, toolContext, async () => false);
+          const data = toolResult.data && typeof toolResult.data === "object"
+            ? toolResult.data as { results?: unknown[]; searchedPublishedProfiles?: number }
+            : null;
+          const count = Array.isArray(data?.results) ? data.results.length : 0;
+          const messageText = toolResult.status === "success"
+            ? count
+              ? `I searched ${typeof data?.searchedPublishedProfiles === "number" ? data.searchedPublishedProfiles : "the"} published profiles. Here are the closest matches. Any details not stated on a profile are marked unknown; you can review a profile and send a message request if someone looks suitable.`
+              : "I searched the published public profiles, but found no matching published profile for that request. That does not mean the person does not exist; there may be no suitable public profile yet."
+            : (toolResult.message || "I couldn't complete that public-profile search. Please try again.");
+          return {
+            status: toolResult.status === "needs_clarification" ? "needs_clarification" as const : "complete" as const,
+            message: messageText,
+            toolResults: [toolResult],
+          };
+        })()
+      : await runAssistantTurn(
         { conversationId, userMessage: content, purpose: "assistant" },
         trustedHistory,
         toolContext,
