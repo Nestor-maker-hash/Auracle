@@ -13,19 +13,23 @@ import type { AIMessage } from "@/lib/ai/types";
 function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage[]) {
   // A clear natural-language discovery command is actionable without a
   // pre-existing opportunity or a completed engagement/compensation form.
-  if (!/\\b(?:find|search|match|source)\\b/i.test(userMessage)) return null;
+  if (!/\b(?:find|search|match|source)\b/i.test(userMessage)) return null;
   const userHistory = history.filter((item) => item.role === "user").map((item) => item.content);
-  const lastSearchIndex = userHistory.findLastIndex((item) =>
-    /\\b(?:find|search|match|source)\\b/i.test(item) &&
-    item.trim().split(/\\s+/).length >= 3
-  );
+  let lastSearchIndex = -1;
+  for (let index = userHistory.length - 1; index >= 0; index -= 1) {
+    if (/\b(?:find|search|match|source)\b/i.test(userHistory[index]) &&
+        userHistory[index].trim().split(/\s+/).length >= 3) {
+      lastSearchIndex = index;
+      break;
+    }
+  }
   const relevant = lastSearchIndex >= 0
     ? [...userHistory.slice(lastSearchIndex), userMessage]
     : [userMessage];
   const combined = relevant.join(" ").toLowerCase()
-    .replace(/\\b(?:fuck|damn|just|please|find|search|match|source|me|em|with|for|a|an|the|i|need|looking|right|away|someone|somebody|who|can|could)\\b/g, " ")
-    .replace(/[^a-z0-9+#.\\s-]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\b(?:fuck|damn|just|please|find|search|match|source|me|em|with|for|a|an|the|i|need|looking|right|away|someone|somebody|who|can|could)\b/g, " ")
+    .replace(/[^a-z0-9+#.\s-]/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 500);
   return combined || userMessage.trim().slice(0, 500);
