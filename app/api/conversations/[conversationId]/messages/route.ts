@@ -282,14 +282,28 @@ export async function POST(request: NextRequest, context: RouteContext) {
   });
   registry.register({
     name: "search_members",
-    description: "Look up members by name and/or words describing their publicly published profile, projects, skills or work. Use this for identity lookups such as 'find Nestor who is building AURACLE', even when the requester has no confirmed opportunity. Searches only published public profiles; it does not use private conversations or private facts and does not require opportunity-matching consent because it is a lookup of information the member chose to publish. Do not use this for anonymous candidate matching against an opportunity; use search_people for that.",
+    description: "Find people, service providers, suppliers, makers, collaborators or other capabilities from the complete published public-profile directory. Use this for natural-language requests such as 'I need a plumber', 'find someone who builds mobile apps', 'I need a cement supplier', or a named-person lookup. The request determines the matching criteria; do not route by a hard-coded category. Translate the user's request into a small set of weighted criteria with plain-language labels and alternative terms, then search only fields members chose to publish. Do not infer personal attributes, credentials, availability, inventory or intentions that are not explicitly disclosed. Missing evidence is unknown, not a mismatch. Use search_people only when matching candidates against a specific confirmed AURACLE opportunity with its separate consent and eligibility rules.",
     risk: "read",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        name: { type: "string", description: "Optional member name or partial name." },
-        query: { type: "string", description: "Optional words describing the member's publicly shared project, role, skills or profile." }
+        name: { type: "string", description: "Optional member name or partial name when looking for a specific person." },
+        query: { type: "string", description: "The user's natural-language need, kept intact as search context." },
+        criteria: {
+          type: "array",
+          description: "Optional weighted requirements extracted from the request. Each criterion is a requirement, capability or preference; include useful synonyms in terms. Do not invent requirements the user did not state.",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+              label: { type: "string", description: "Short human-readable requirement." },
+              terms: { type: "array", items: { type: "string" }, description: "Alternative phrases that may explicitly establish this requirement in a published profile." },
+              weight: { type: "number", description: "Relative importance from 0.1 to 5; hard requirements should weigh more than preferences." }
+            },
+            required: ["label", "terms"]
+          }
+        }
       },
       required: []
     },
@@ -297,11 +311,22 @@ export async function POST(request: NextRequest, context: RouteContext) {
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid input");
       const input = value as Record<string, unknown>;
       const name = typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
-      const query = typeof input.query === "string" ? input.query.trim().slice(0, 300) : "";
-      if (!name && !query) throw new Error("A name or public profile query is required");
-      return { name, query };
+      const query = typeof input.query === "string" ? input.query.trim().slice(0, 500) : "";
+      const raw = Array.isArray(input.criteria) ? input.criteria : [];
+      if (raw.length > 12) throw new Error("Use no more than 12 matching criteria");
+      const criteria = raw.flatMap((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+        const row = item as Record<string, unknown>;
+        if (typeof row.label !== "string" || !Array.isArray(row.terms)) return [];
+        const terms = row.terms.filter((term): term is string => typeof term === "string").map((term) => term.trim().slice(0, 100)).filter(Boolean).slice(0, 8);
+        if (!terms.length) return [];
+        const weight = typeof row.weight === "number" && Number.isFinite(row.weight) ? Math.min(5, Math.max(0.1, row.weight)) : 1;
+        return [{ label: row.label.trim().slice(0, 100), terms, weight }];
+      });
+      if (!name && !query && !criteria.length) throw new Error("Describe who or what you need");
+      return { name, query, criteria };
     },
-    async execute(input: { name: string; query: string }) {
+    async execute(input: { name: string; query: string; criteria: Array<{ label: string; terms: string[]; weight: number }> }) {
       const headers = new Headers(request.headers);
       headers.delete("content-length");
       const response = await fetch(new URL("/api/member-search", request.url), {
@@ -310,7 +335,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
       if (!response.ok) return {
         status: response.status === 400 ? "needs_clarification" as const : "rejected" as const,
-        message: typeof payload?.error === "string" ? payload.error : "The public member search could not be completed.",
+        message: typeof payload?.error === "string" ? payload.error : "The public profile search could not be completed.",
         reasonCode: "MEMBER_SEARCH_FAILED",
       };
       return { status: "success" as const, data: payload };
