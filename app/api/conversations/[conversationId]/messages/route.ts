@@ -96,7 +96,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
 
-  if (!process.env.GROQ_API_KEY && !process.env.CLOUDFLARE_ACCOUNT_ID && !process.env.CEREBRAS_API_KEY) {
+  if (!process.env.GROQ_API_KEY && !(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) && !process.env.CEREBRAS_API_KEY) {
     return NextResponse.json({ error: "AURACLE AI provider is not configured. Configure Groq, Cloudflare Workers AI, or Cerebras." }, { status: 503 });
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
