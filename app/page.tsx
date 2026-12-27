@@ -232,7 +232,7 @@ export default function Home() {
   }, []);
 
 
-  const loadIntelligence = useCallback(async (force = false) => {
+  const loadIntelligence = useCallback(async () => {
     if (!authenticated) return;
     if (!intelligenceLoaded) setIntelligenceLoading(true);
     setIntelligenceError("");
