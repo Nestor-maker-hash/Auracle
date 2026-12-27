@@ -292,7 +292,7 @@ export default function Home() {
       }
       const response = await fetch("/api/profile", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...publicProfile, is_published: unpublish ? false : publish ? true : publicProfile.is_published, allow_matching: unpublish ? false : publicProfile.allow_matching }),
+        body: JSON.stringify({ ...publicProfile, publish_private_draft: editingPrivateDraft && publish, is_published: unpublish ? false : publish ? true : publicProfile.is_published, allow_matching: unpublish ? false : publicProfile.allow_matching }),
       });
       const data = await response.json() as { error?: string; profile?: PublicProfileDraft };
       if (!response.ok || !data.profile) throw new Error(data.error || "Unable to save your profile.");
