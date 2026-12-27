@@ -87,11 +87,24 @@ export class GroqProvider implements AIProviderAdapter {
         signal: AbortSignal.timeout(45_000),
         cache: "no-store",
       });
-    } catch {
+    } catch (cause) {
+      console.error("[AURACLE_GROQ_PROVIDER_FAILURE]", {
+        stage: "network_request",
+        model: GROQ_MODEL,
+        errorName: cause instanceof Error ? cause.name : "UnknownError",
+        errorMessage: cause instanceof Error ? cause.message : String(cause),
+      });
       return { kind: "error", code: "AI_PROVIDER_UNAVAILABLE", retryable: true };
     }
 
     if (!response.ok) {
+      console.error("[AURACLE_GROQ_PROVIDER_FAILURE]", {
+        stage: "http_response",
+        model: GROQ_MODEL,
+        status: response.status,
+        requestId: response.headers.get("x-request-id") ?? response.headers.get("request-id"),
+        retryAfter: response.headers.get("retry-after"),
+      });
       return {
         kind: "error",
         code: response.status === 429 ? "AI_PROVIDER_RATE_LIMITED" : "AI_PROVIDER_REQUEST_FAILED",
@@ -102,12 +115,23 @@ export class GroqProvider implements AIProviderAdapter {
     let payload: GroqResponse;
     try {
       payload = await response.json() as GroqResponse;
-    } catch {
+    } catch (cause) {
+      console.error("[AURACLE_GROQ_PROVIDER_FAILURE]", {
+        stage: "invalid_json_response",
+        model: GROQ_MODEL,
+        errorName: cause instanceof Error ? cause.name : "UnknownError",
+      });
       return { kind: "error", code: "AI_PROVIDER_INVALID_RESPONSE", retryable: true };
     }
 
     const message = payload.choices?.[0]?.message;
-    if (!message) return { kind: "error", code: "AI_PROVIDER_EMPTY_RESPONSE", retryable: true };
+    if (!message) {
+      console.error("[AURACLE_GROQ_PROVIDER_FAILURE]", {
+        stage: "empty_choices",
+        model: GROQ_MODEL,
+      });
+      return { kind: "error", code: "AI_PROVIDER_EMPTY_RESPONSE", retryable: true };
+    }
 
     const calls = (message.tool_calls ?? []).map((call) => {
       let input: unknown = {};
