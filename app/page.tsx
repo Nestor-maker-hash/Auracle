@@ -558,7 +558,7 @@ export default function Home() {
     if (key === "shift") { setKeyboardShift((current) => !current); return; }
     if (key === "backspace") { setDraft((current) => current.slice(0, -1)); return; }
     if (key === "space") { setDraft((current) => current + " "); return; }
-    if (key === "enter") { setDraft((current) => current + "\\n"); return; }
+    if (key === "enter") { setDraft((current) => current + "\n"); return; }
     const value = keyboardShift ? key.toUpperCase() : key;
     setDraft((current) => current + value);
     if (keyboardShift && key.length === 1) setKeyboardShift(false);
