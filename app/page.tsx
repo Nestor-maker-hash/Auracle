@@ -188,6 +188,36 @@ export default function Home() {
   } = usePersistentConversations();
   const recent = useMemo(() => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt), [conversations]);
 
+  // Keep chat composers anchored to the visible viewport, not the layout viewport.
+  // Android browsers often leave the layout viewport unchanged when the keyboard opens.
+  useEffect(() => {
+    const root = document.documentElement;
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      const visibleHeight = viewport?.height ?? window.innerHeight;
+      const visibleTop = viewport?.offsetTop ?? 0;
+      const keyboardInset = Math.max(0, window.innerHeight - visibleHeight - visibleTop);
+      root.style.setProperty("--auracle-visual-viewport-height", `${visibleHeight}px`);
+      root.style.setProperty("--auracle-visual-viewport-bottom", `${keyboardInset}px`);
+    };
+
+    updateViewport();
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    window.addEventListener("orientationchange", updateViewport);
+
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+      window.removeEventListener("orientationchange", updateViewport);
+      root.style.removeProperty("--auracle-visual-viewport-height");
+      root.style.removeProperty("--auracle-visual-viewport-bottom");
+    };
+  }, []);
+
+
   const loadIntelligence = useCallback(async () => {
     if (!authenticated) return;
     setIntelligenceLoading(true);
