@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string; action_payload?: { discoveryMatches?: ConversationDiscoveryMatch[]; publicProfileMatches?: ConversationPublicProfileMatch[]; relationshipMatches?: ConversationRelationshipMatch[]; profileAction?: ConversationProfileAction | null } | null };
+type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string; action_payload?: { discoveryMatches?: ConversationDiscoveryMatch[]; publicProfileMatches?: ConversationPublicProfileMatch[]; profileAction?: ConversationProfileAction | null } | null };
 type StoredConversation = { id: string; title: string; created_at: string; updated_at: string };
 export type ConversationDiscoveryMatch = {
   id: string;
@@ -24,21 +24,6 @@ export type ConversationPublicProfileMatch = {
   publicProfileUrl: string;
   relevance: number;
 };
-export type ConversationRelationshipMatch = {
-  displayName: string;
-  aboutMe: string;
-  genderIdentity: string;
-  heightCm: number | null;
-  heightDescription: string;
-  appearanceDescription: string;
-  relationshipIntent: string;
-  location: string;
-  publicProfileUrl: string | null;
-  score: number;
-  matchedCriteria: string[];
-  unknowns: string[];
-  conflicts: string[];
-};
 export type ConversationProfileAction = { status: "saved_private_draft" | "preview_only"; message: string };
 export type ConversationMessage = {
   id: string;
@@ -47,7 +32,6 @@ export type ConversationMessage = {
   createdAt: number;
   discoveryMatches?: ConversationDiscoveryMatch[];
   publicProfileMatches?: ConversationPublicProfileMatch[];
-  relationshipMatches?: ConversationRelationshipMatch[];
   profileAction?: ConversationProfileAction;
   deliveryStatus?: "sending" | "failed";
 };
@@ -65,7 +49,6 @@ function toMessage(row: StoredMessage): ConversationMessage {
     createdAt: new Date(row.created_at).getTime(),
     discoveryMatches: row.action_payload?.discoveryMatches ?? undefined,
     publicProfileMatches: row.action_payload?.publicProfileMatches ?? undefined,
-    relationshipMatches: row.action_payload?.relationshipMatches ?? undefined,
     profileAction: row.action_payload?.profileAction ?? undefined,
   };
 }
