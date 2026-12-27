@@ -16,7 +16,13 @@ function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage
   const explicitSearch = /\b(?:find|search|match|source)\b/i.test(userMessage);
   const priorSearchWasShown = history.some((item) => item.role === "assistant" &&
     /(?:I searched .*published profiles|closest matches)/i.test(item.content));
-  const isShortRefinement = userMessage.trim().split(/\s+/).length <= 6 && priorSearchWasShown;
+  const normalizedMessage = userMessage.trim().toLowerCase();
+  // A short reply refines an active search only when it contains an actual
+  // filter/preference signal. Do not reinterpret "are you sure?", "thanks",
+  // frustration, or casual conversation as a new search.
+  const isLikelySearchRefinement = /\\b(?:part[- ]?time|full[- ]?time|remote|onsite|hybrid|beginner|junior|senior|experienced|entry[- ]?level|freelance|contract|permanent|internship|male|female|any gender|near me|nearby|online|worldwide|in [a-z][a-z .'-]{1,40}|under \\d{2}|over \\d{2}|between \\d{2} and \\d{2})\\b/i.test(normalizedMessage);
+  const isShortRefinement = normalizedMessage.split(/\\s+/).length <= 8 &&
+    isLikelySearchRefinement && priorSearchWasShown;
   if (!explicitSearch && !isShortRefinement) return null;
   const userHistory = history.filter((item) => item.role === "user").map((item) => item.content);
   let lastSearchIndex = -1;
