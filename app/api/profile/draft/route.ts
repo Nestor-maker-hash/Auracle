@@ -60,9 +60,11 @@ export async function PATCH(request: NextRequest) {
   }
 
   const current = existing.private_draft as Record<string, unknown>;
+  const currentProfile = current.profile && typeof current.profile === "object" && !Array.isArray(current.profile)
+    ? current.profile as Record<string, unknown> : {};
   const privateDraft = {
     ...current,
-    profile: { ...(current.profile as Record<string, unknown> ?? {}), ...profile },
+    profile: { ...currentProfile, ...profile },
     edited_at: new Date().toISOString(),
   };
   const { error } = await admin.from("person_public_profiles")
