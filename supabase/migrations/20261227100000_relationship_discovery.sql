@@ -46,4 +46,5 @@ drop policy if exists "members update own relationship discovery profile" on pub
 create policy "members update own relationship discovery profile" on public.relationship_discovery_profiles for update to authenticated
 using (exists (select 1 from public.person_accounts pa where pa.person_id = relationship_discovery_profiles.person_id and pa.auth_user_id = (select auth.uid())))
 with check (exists (select 1 from public.person_accounts pa where pa.person_id = relationship_discovery_profiles.person_id and pa.auth_user_id = (select auth.uid())));
-grant select, insert, update on public.relationship_discovery_profiles to authenticated;
+revoke all on table public.relationship_discovery_profiles from anon, authenticated;
+grant select, insert, update on table public.relationship_discovery_profiles to authenticated;
