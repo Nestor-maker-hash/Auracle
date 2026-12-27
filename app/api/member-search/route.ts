@@ -76,9 +76,13 @@ export async function POST(request: NextRequest) {
 
   // When the AI has not supplied structured criteria, treat the phrase as one
   // broad request rather than inventing a category-specific search path.
-  const effectiveCriteria = criteria.length ? criteria : query
-    ? [{ label: "Request relevance", terms: [query], weight: 1 }]
-    : [];
+  const stopWords = new Set(["a","an","the","i","me","my","need","want","looking","for","find","get","someone","somebody","who","that","can","could","please","to","of","in","on","with","and","or","is","are"]);
+  const fallbackTerms = [...new Set(normalize(query).split(" ").filter((term) => term.length > 2 && !stopWords.has(term)))];
+  const effectiveCriteria = criteria.length ? criteria : fallbackTerms.map((term) => ({
+    label: "Request: " + term,
+    terms: [term],
+    weight: 1,
+  }));
   const admin = createAdminClient();
   const nameNeedle = normalize(name);
   const ranked: Array<{
@@ -104,6 +108,7 @@ export async function POST(request: NextRequest) {
     scanned += page.length;
 
     for (const profile of page) {
+      if (profile.person_id === personId) continue;
       const normalizedName = normalize(profile.display_name ?? "");
       if (nameNeedle && !normalizedName.includes(nameNeedle)) continue;
       const text = profileText(profile);
