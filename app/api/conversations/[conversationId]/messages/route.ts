@@ -13,7 +13,11 @@ import type { AIMessage } from "@/lib/ai/types";
 function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage[]) {
   // A clear natural-language discovery command is actionable without a
   // pre-existing opportunity or a completed engagement/compensation form.
-  if (!/\b(?:find|search|match|source)\b/i.test(userMessage)) return null;
+  const explicitSearch = /\b(?:find|search|match|source)\b/i.test(userMessage);
+  const priorSearchWasShown = history.some((item) => item.role === "assistant" &&
+    /(?:I searched .*published profiles|closest matches)/i.test(item.content));
+  const isShortRefinement = userMessage.trim().split(/\s+/).length <= 6 && priorSearchWasShown;
+  if (!explicitSearch && !isShortRefinement) return null;
   const userHistory = history.filter((item) => item.role === "user").map((item) => item.content);
   let lastSearchIndex = -1;
   for (let index = userHistory.length - 1; index >= 0; index -= 1) {
