@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 type Props = { recipientPersonId: string; displayName: string };
 
@@ -11,7 +11,7 @@ export default function PublicProfileMessageButton({ recipientPersonId, displayN
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!message.trim() || sending) return;
     setSending(true);
