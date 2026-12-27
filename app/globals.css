@@ -522,3 +522,57 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .public-profile-message-note { margin: 3px 0; color: #758071; font-size: 10px; line-height: 1.6; }
 .public-profile-message-error { color: #a33c35; font-size: 11px; }
 .public-profile-message-success { color: #397344; font-size: 11px; }
+
+
+/* Keep the conversation and composer in separate flex rows on mobile.
+   This prevents the fixed composer from covering the latest message/thinking state. */
+@media (max-width: 760px) {
+  .main-panel {
+    display: flex;
+    flex-direction: column;
+    height: var(--auracle-visual-viewport-height, 100dvh);
+    min-height: 0;
+    max-height: var(--auracle-visual-viewport-height, 100dvh);
+    overflow: hidden;
+  }
+
+  .conversation {
+    display: block;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 12px 18px 14px;
+    scroll-padding-bottom: 18px;
+  }
+
+  .conversation-active {
+    padding-top: 8px;
+  }
+
+  .message-list {
+    padding: 10px 0 24px;
+  }
+
+  .composer-wrap {
+    position: relative;
+    inset: auto;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    flex: 0 0 auto;
+    width: calc(100% - 28px);
+    max-width: 740px;
+    max-height: none;
+    overflow: visible;
+    margin: 0 auto;
+    padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .98);
+    z-index: 40;
+  }
+
+  .composer-wrap .disclaimer {
+    margin-bottom: 0;
+  }
+}
