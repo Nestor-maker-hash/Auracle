@@ -25,8 +25,9 @@ export function scoreCandidateMatch(
   weeklyHours: number | null,
   locationMode: string,
 ): { score: number; reasons: string[]; unknowns: string[]; breakdown: MatchCriterion[] } {
-  const inferredRole = opportunitySummary.match(/(?:looking for|need|seeking|find|hire)\s+(?:an?\s+)?(.+?)(?:\s+who\s+| with\s+|,|\.|$)/i)?.[1]?.trim() ?? "";
-  const role = firstText(requirements, ["candidate_role", "required_role", "role", "occupation", "job_title", "profession", "target_role"]) || inferredRole;
+  const inferredRole = opportunitySummary.match(/(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\s+(?:an?\s+)?(.+?)(?:\s+who\s+| with\s+|,|\.|$)/i)?.[1]?.trim() ?? "";
+  const roleCandidate = firstText(requirements, ["candidate_role", "required_role", "role", "occupation", "job_title", "profession", "target_role"]) || inferredRole;
+  const role = /^(?:someone|somebody|a person|person|people|candidate|someone suitable)$/i.test(roleCandidate) ? "" : roleCandidate;
   const inferredSkill = opportunitySummary.match(/\bwho\s+(?:knows?|has|is skilled in|can use)\s+([a-z0-9+#. -]{2,40})/i)?.[1]?.trim().replace(/[.?!].*$/,"") ?? "";
   const skillText = firstText(requirements, ["candidate_skills", "required_skills", "skills_required", "skills"]) || inferredSkill;
   const skills = skillText ? skillText.split(/[,;|]/).map((s) => s.trim()).filter(Boolean) : [];
