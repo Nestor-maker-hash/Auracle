@@ -37,6 +37,7 @@ export type ConversationRelationshipMatch = {
   score: number;
   matchedCriteria: string[];
   unknowns: string[];
+  conflicts: string[];
 };
 export type ConversationProfileAction = { status: "saved_private_draft" | "preview_only"; message: string };
 export type ConversationMessage = {
