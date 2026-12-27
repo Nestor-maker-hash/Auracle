@@ -254,6 +254,7 @@ export default function Home() {
       setIntelligenceError("Your private intelligence could not be loaded. Please try again.");
     } finally {
       setIntelligenceLoading(false);
+      setProfileLoading(false);
     }
   }, [authenticated, intelligenceLoaded]);
 
