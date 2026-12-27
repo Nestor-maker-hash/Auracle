@@ -3,6 +3,7 @@ import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { GroqProvider } from "@/lib/ai/groq-provider";
 import { CerebrasProvider } from "@/lib/ai/cerebras-provider";
+import { CloudflareWorkersAIProvider } from "@/lib/ai/cloudflare-workers-ai-provider";
 import { FallbackAIProvider } from "@/lib/ai/fallback-provider";
 import { registerAIProvider } from "@/lib/ai/provider";
 import { runAssistantTurn } from "@/lib/ai/orchestrator";
@@ -95,8 +96,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
 
-  if (!process.env.GROQ_API_KEY && !process.env.CEREBRAS_API_KEY) {
-    return NextResponse.json({ error: "AURACLE AI provider is not configured. Configure GROQ_API_KEY or CEREBRAS_API_KEY." }, { status: 503 });
+  if (!process.env.GROQ_API_KEY && !process.env.CLOUDFLARE_ACCOUNT_ID && !process.env.CEREBRAS_API_KEY) {
+    return NextResponse.json({ error: "AURACLE AI provider is not configured. Configure Groq, Cloudflare Workers AI, or Cerebras." }, { status: 503 });
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json({ error: "Server-side assistant persistence is not configured." }, { status: 503 });
@@ -195,6 +196,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   registerAIProvider(new FallbackAIProvider([
     ...(process.env.GROQ_API_KEY ? [new GroqProvider()] : []),
+    ...(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN ? [new CloudflareWorkersAIProvider()] : []),
     ...(process.env.CEREBRAS_API_KEY ? [new CerebrasProvider()] : []),
   ]));
   const registry = new AIToolRegistry();
