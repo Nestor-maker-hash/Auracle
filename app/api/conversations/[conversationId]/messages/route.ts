@@ -447,7 +447,20 @@ export async function POST(request: NextRequest, context: RouteContext) {
         typeof (item as { publicProfileUrl?: unknown }).publicProfileUrl === "string")
       .slice(0, 20);
 
-    const actionPayload = { discoveryMatches, publicProfileMatches, profileAction };
+    const relationshipMatches = successfulToolData
+      .filter((data) => data.searchType === "relationship_discovery")
+      .flatMap((data) => Array.isArray(data.results) ? data.results : [])
+      .filter((item): item is {
+        displayName: string; aboutMe: string; genderIdentity: string; heightCm: number | null;
+        heightDescription: string; appearanceDescription: string; relationshipIntent: string;
+        location: string; publicProfileUrl: string | null; score: number;
+        matchedCriteria: string[]; unknowns: string[];
+      } => !!item && typeof item === "object" &&
+        typeof (item as { displayName?: unknown }).displayName === "string" &&
+        typeof (item as { score?: unknown }).score === "number")
+      .slice(0, 20);
+
+    const actionPayload = { discoveryMatches, publicProfileMatches, relationshipMatches, profileAction };
     const { data: assistantMessage, error: assistantInsertError } = await admin.from("conversation_messages")
       .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
       .select("id,role,content,created_at")
