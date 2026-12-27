@@ -751,20 +751,25 @@ export default function Home() {
                     {message.role === "assistant" && message.publicProfileMatches && message.publicProfileMatches.length > 0 && (
                       <div className="chat-discovery-actions">
                         <div className="chat-discovery-heading">
-                          <strong>Public profiles found</strong>
+                          <strong>People and providers matching your request</strong>
                           <span>{message.publicProfileMatches.length} relevant {message.publicProfileMatches.length === 1 ? "profile" : "profiles"}</span>
                         </div>
-                        {message.publicProfileMatches.map((match, index) => (
+                        {message.publicProfileMatches.map((match) => (
                           <div className="chat-match-action-card" key={match.publicProfileUrl}>
                             <div className="chat-match-action-top">
                               <strong>{match.displayName}</strong>
-                              <span>{index + 1} of {message.publicProfileMatches?.length}</span>
+                              <span>{match.score}% criteria fit</span>
                             </div>
                             {match.headline && <p>{match.headline}</p>}
                             {match.bio && <p>{match.bio}</p>}
                             {match.location && <p>{match.location}</p>}
-                            {match.skills && match.skills.length > 0 && <p>{match.skills.slice(0, 8).join(" · ")}</p>}
+                            {match.skills && match.skills.length > 0 && <p>Skills: {match.skills.slice(0, 8).join(" · ")}</p>}
+                            {match.services && match.services.length > 0 && <p>Services: {match.services.slice(0, 8).join(" · ")}</p>}
+                            {match.products && match.products.length > 0 && <p>Products: {match.products.slice(0, 8).join(" · ")}</p>}
                             {match.experience && <p>{match.experience}</p>}
+                            {match.matchedCriteria.length > 0 && <p>Matches: {match.matchedCriteria.join(" · ")}</p>}
+                            {match.unknowns.length > 0 && <p className="chat-match-unknowns">Not established: {match.unknowns.join(" · ")}</p>}
+                            {match.conflicts.length > 0 && <p className="chat-match-unknowns">Conflicts: {match.conflicts.join(" · ")}</p>}
                             <Link className="record-action" href={match.publicProfileUrl}>View public profile <ArrowUpRight size={14} /></Link>
                           </div>
                         ))}
