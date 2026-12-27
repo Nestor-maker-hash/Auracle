@@ -85,6 +85,7 @@ export class CerebrasProvider implements AIProviderAdapter {
           messages: toProviderMessages(request.system, request.messages),
           ...(tools.length ? { tools, tool_choice: "auto" } : {}),
           max_completion_tokens: 2048,
+          reasoning_effort: "none",
         }),
         signal: AbortSignal.timeout(45_000),
         cache: "no-store",
