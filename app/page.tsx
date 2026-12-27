@@ -898,6 +898,21 @@ export default function Home() {
                         ))}
                       </div>
                     )}
+                    {message.role === "assistant" && message.relationshipMatches && message.relationshipMatches.length > 0 && (
+                      <div className="chat-discovery-actions">
+                        <div className="chat-discovery-heading"><strong>Relationship matches</strong><span>{message.relationshipMatches.length} opted-in {message.relationshipMatches.length === 1 ? "member" : "members"}</span></div>
+                        {message.relationshipMatches.map((match, index) => (
+                          <div className="chat-match-action-card" key={match.displayName + "-" + index}>
+                            <div className="chat-match-action-top"><strong>{match.displayName}</strong><span>{match.score}% criteria fit</span></div>
+                            {match.aboutMe && <p>{match.aboutMe}</p>}
+                            <p>{[match.genderIdentity, match.heightDescription, match.heightCm ? `${match.heightCm} cm` : "", match.appearanceDescription, match.relationshipIntent, match.location].filter(Boolean).join(" · ")}</p>
+                            {match.matchedCriteria.length > 0 && <p>Matches: {match.matchedCriteria.join(" · ")}</p>}
+                            {match.unknowns.length > 0 && <p className="chat-match-unknowns">Not provided: {match.unknowns.join(" · ")}</p>}
+                            {match.publicProfileUrl && <Link className="record-action" href={match.publicProfileUrl}>View public profile <ArrowUpRight size={14} /></Link>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {message.role === "assistant" && message.discoveryMatches && message.discoveryMatches.length > 0 && (
                       <div className="chat-discovery-actions">
                         <div className="chat-discovery-heading"><strong>Matches found</strong><span>{message.discoveryMatches.length} potential {message.discoveryMatches.length === 1 ? "match" : "matches"}</span></div>
