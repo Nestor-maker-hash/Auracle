@@ -22,6 +22,7 @@ export type ConversationMessage = {
   createdAt: number;
   discoveryMatches?: ConversationDiscoveryMatch[];
   profileAction?: ConversationProfileAction;
+  deliveryStatus?: "sending" | "failed";
 };
 export type Conversation = { id: string; title: string; messages: ConversationMessage[]; updatedAt: number };
 
@@ -127,11 +128,38 @@ export function usePersistentConversations() {
       setError("Sign in to save conversations to your AURACLE account.");
       return false;
     }
+    const optimisticId = `optimistic-${crypto.randomUUID()}`;
+    const optimisticMessage: ConversationMessage = {
+      id: optimisticId,
+      role: "user",
+      text: content,
+      createdAt: Date.now(),
+      deliveryStatus: "sending",
+    };
+    const creatingConversation = !activeId;
+    const temporaryConversationId = creatingConversation ? `temporary-${crypto.randomUUID()}` : activeId;
+
+    // Render the user's message before the first network request starts.
+    if (creatingConversation) {
+      const temporaryConversation: Conversation = {
+        id: temporaryConversationId,
+        title: titleFrom(content),
+        messages: [],
+        updatedAt: Date.now(),
+      };
+      setConversations((current) => [temporaryConversation, ...current]);
+      setActiveId(temporaryConversationId);
+    }
+    setMessagesByConversation((current) => ({
+      ...current,
+      [temporaryConversationId]: mergeMessages(current[temporaryConversationId] ?? [], [optimisticMessage]),
+    }));
     setError("");
     setSending(true);
+
+    let conversationId = temporaryConversationId;
     try {
-      let conversationId = activeId;
-      if (!conversationId) {
+      if (creatingConversation) {
         const createResponse = await fetch("/api/conversations", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -141,8 +169,19 @@ export function usePersistentConversations() {
         const payload = await createResponse.json() as { conversation: StoredConversation };
         conversationId = payload.conversation.id;
         const newConversation = toConversation(payload.conversation);
-        setConversations((current) => [newConversation, ...current.filter((item) => item.id !== newConversation.id)]);
-        setActiveId(conversationId);
+        setConversations((current) => [
+          newConversation,
+          ...current.filter((item) => item.id !== temporaryConversationId && item.id !== conversationId),
+        ]);
+        setMessagesByConversation((current) => {
+          const next = { ...current };
+          next[conversationId] = (next[temporaryConversationId] ?? []).map((item) =>
+            item.id === optimisticId ? { ...item, deliveryStatus: "sending" as const } : item
+          );
+          delete next[temporaryConversationId];
+          return next;
+        });
+        setActiveId((current) => current === temporaryConversationId ? conversationId : current);
       }
 
       const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
@@ -168,7 +207,7 @@ export function usePersistentConversations() {
       setMessagesByConversation((current) => ({
         ...current,
         [conversationId]: mergeMessages(
-          current[conversationId] ?? [],
+          (current[conversationId] ?? []).filter((item) => item.id !== optimisticId),
           [saved, ...(assistant ? [assistant] : [])],
         ),
       }));
@@ -191,6 +230,12 @@ export function usePersistentConversations() {
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save your message.");
+      setMessagesByConversation((current) => ({
+        ...current,
+        [conversationId]: (current[conversationId] ?? []).map((item) =>
+          item.id === optimisticId ? { ...item, deliveryStatus: "failed" as const } : item
+        ),
+      }));
       return false;
     } finally {
       setSending(false);
