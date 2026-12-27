@@ -460,10 +460,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   // Search claims are server-authored from verified database results. Never
   // allow model prose to invent candidate names or profile URLs after a search.
-  const verifiedMemberSearch = result.toolResults.find((item) =>
+  const verifiedMemberSearch = "toolResults" in result ? result.toolResults.find((item) =>
     item.status === "success" && item.data && typeof item.data === "object" &&
     (item.data as Record<string, unknown>).searchType === "published_profile_request_match"
-  );
+  ) : undefined;
   if (verifiedMemberSearch && (result.status === "complete" || result.status === "needs_clarification")) {
     const data = verifiedMemberSearch.data as {
       results?: unknown[];
