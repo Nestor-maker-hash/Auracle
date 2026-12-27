@@ -154,6 +154,7 @@ export default function Home() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState(false);
+  const [editingPrivateDraft, setEditingPrivateDraft] = useState(false);
   const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [intelligenceError, setIntelligenceError] = useState("");
   const [discoveryResults, setDiscoveryResults] = useState<DiscoveryResult[]>([]);
@@ -247,7 +248,14 @@ export default function Home() {
       };
       setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
       setOpportunityDrafts(Array.isArray(data.opportunities) ? data.opportunities : []);
-      setPublicProfile({ ...emptyPublicProfile, ...(data.profile ?? {}) });
+      const savedProfile = { ...emptyPublicProfile, ...(data.profile ?? {}) };
+      if (savedProfile.private_draft?.profile) {
+        setPublicProfile({ ...savedProfile, ...savedProfile.private_draft.profile, slug: savedProfile.slug, is_published: savedProfile.is_published, allow_matching: savedProfile.allow_matching, private_draft: savedProfile.private_draft });
+        setEditingPrivateDraft(true);
+      } else {
+        setPublicProfile(savedProfile);
+        setEditingPrivateDraft(false);
+      }
       setProfileError("");
       setIntelligenceLoaded(true);
     } catch {
@@ -271,14 +279,25 @@ export default function Home() {
     setProfileError("");
     setProfileSaved(false);
     try {
+      if (editingPrivateDraft && !publish && !unpublish) {
+        const response = await fetch("/api/profile/draft", {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: publicProfile }),
+        });
+        const data = await response.json() as { error?: string; private_draft?: PrivateProfileDraft };
+        if (!response.ok || !data.private_draft) throw new Error(data.error || "Unable to save your private profile draft.");
+        setPublicProfile((current) => ({ ...current, private_draft: data.private_draft }));
+        setProfileSaved(true);
+        return;
+      }
       const response = await fetch("/api/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...publicProfile, is_published: unpublish ? false : publish ? true : publicProfile.is_published, allow_matching: unpublish ? false : publicProfile.allow_matching }),
       });
       const data = await response.json() as { error?: string; profile?: PublicProfileDraft };
       if (!response.ok || !data.profile) throw new Error(data.error || "Unable to save your profile.");
       setPublicProfile({ ...emptyPublicProfile, ...data.profile });
+      setEditingPrivateDraft(false);
       setProfileSaved(true);
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : "Unable to save your profile.");
@@ -915,12 +934,12 @@ export default function Home() {
                 {publicProfile.private_draft.profile.skills?.length ? <div className="dashboard-row"><strong>Skills</strong><span>{publicProfile.private_draft.profile.skills.join(", ")}</span></div> : null}
                 {publicProfile.private_draft.profile.services?.length ? <div className="dashboard-row"><strong>Services</strong><span>{publicProfile.private_draft.profile.services.join(", ")}</span></div> : null}
                 {publicProfile.private_draft.evidence?.length > 0 && <p className="record-note">{publicProfile.private_draft.evidence.length} source evidence items saved privately.</p>}
-                <div className="record-actions"><button className="record-action" onClick={() => setPublicProfile((current) => ({ ...current, ...publicProfile.private_draft!.profile }))}>Load draft into editor</button></div>
+                <div className="record-actions"><span className="record-note">This draft is loaded into the review form below. Your published profile remains unchanged.</span></div>
               </div>
             )}
             <div className="intelligence-section public-profile-editor">
-              <div className="section-heading"><h3>Public profile</h3><span>{publicProfile.is_published ? "Published" : "Private draft"}</span></div>
-              <p className="profile-editor-note">Choose what other members can see. AURACLE can use this published information for matching only when you separately enable matching below.</p>
+              <div className="section-heading"><h3>{editingPrivateDraft ? "Review private profile draft" : "Public profile"}</h3><span>{editingPrivateDraft ? "Not published" : publicProfile.is_published ? "Published" : "Private draft"}</span></div>
+              <p className="profile-editor-note">{editingPrivateDraft ? "Review and edit the generated version. Saving keeps it private; publishing is a separate action and will replace your current public profile only after you approve." : "Choose what other members can see. AURACLE can use this published information for matching only when you separately enable matching below."}</p>
               {profileLoading ? <p className="record-note">Loading profile…</p> : (
                 <>
                   {(publicProfile.profile_field_evidence?.length ?? 0) > 0 && (
