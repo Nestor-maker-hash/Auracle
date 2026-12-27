@@ -5,6 +5,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+type PublicProfileSearchRow = {
+  person_id: string;
+  slug: string;
+  display_name: string;
+  headline: string | null;
+  bio: string | null;
+  location_label: string | null;
+  experience_summary: string | null;
+  skills: string[] | null;
+  interests: string[] | null;
+  services: string[] | null;
+  products: string[] | null;
+  portfolio_url: string | null;
+  website_url: string | null;
+};
 function normalize(value: string) { return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim(); }
 
 export async function POST(request: NextRequest) {
@@ -20,7 +35,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const nameNeedle = normalize(name);
   const queryNeedles = [...new Set(normalize(query).split(" ").filter((part) => part.length > 1))];
-  const ranked: Array<{ profile: Record<string, any>; relevance: number; matchedTerms: string[] }> = [];
+  const ranked: Array<{ profile: PublicProfileSearchRow; relevance: number; matchedTerms: string[] }> = [];
   let scanned = 0;
   const pageSize = 1000;
   // Read every published profile in stable pages. Never silently stop at the
@@ -28,7 +43,7 @@ export async function POST(request: NextRequest) {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await admin.from("person_public_profiles")
       .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,portfolio_url,website_url,is_published")
-      .eq("is_published", true).neq("person_id", personId)
+      .eq("is_published", true)
       .order("person_id", { ascending: true }).range(offset, offset + pageSize - 1);
     if (error) return NextResponse.json({ error: "Unable to search published member profiles." }, { status: 500 });
     const page = data ?? [];
