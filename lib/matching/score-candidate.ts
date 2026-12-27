@@ -29,8 +29,11 @@ export function scoreCandidateMatch(
   const roleCandidate = firstText(requirements, ["candidate_role", "required_role", "role", "occupation", "job_title", "profession", "target_role"]) || inferredRole;
   const role = /^(?:someone|somebody|a person|person|people|candidate|someone suitable)$/i.test(roleCandidate) ? "" : roleCandidate;
   const inferredSkill = opportunitySummary.match(/\bwho\s+(?:knows?|has|is skilled in|can use)\s+([a-z0-9+#. -]{2,40})/i)?.[1]?.trim().replace(/[.?!].*$/,"") ?? "";
+  const rawSkills = requirements.candidate_skills ?? requirements.required_skills ?? requirements.skills_required ?? requirements.skills;
   const skillText = firstText(requirements, ["candidate_skills", "required_skills", "skills_required", "skills"]) || inferredSkill;
-  const skills = skillText ? skillText.split(/[,;|]/).map((s) => s.trim()).filter(Boolean) : [];
+  const skills = Array.isArray(rawSkills)
+    ? rawSkills.map(valueText).map((s) => s.trim()).filter(Boolean)
+    : skillText ? skillText.split(/[,;|]/).map((s) => s.trim()).filter(Boolean) : [];
   const experienceNeed = firstText(requirements, ["experience_level", "required_experience", "experience"]);
   const remoteNeed = locationMode === "remote" || requirements.remote === true;
   const learningNeed = requirements.willing_to_learn_ai_integrations === true;
