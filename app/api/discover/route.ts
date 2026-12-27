@@ -28,15 +28,7 @@ function textValue(value: unknown): string {
   if (value && typeof value === "object") return Object.values(value as Record<string, unknown>).map(textValue).join(" ");
   return "";
 }
-
-function terms(value: unknown): string[] {
-  return textValue(value).toLowerCase().match(/[a-z0-9+#.]{2,}/g) ?? [];
-}
-
-function includesAny(haystack: string, needles: string[]): boolean {
-  return needles.some((needle) => haystack.includes(needle));
-}
-
+\n
 export async function POST(request: NextRequest) {
   const { supabase, user, personId } = await getAuthenticatedPerson();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
