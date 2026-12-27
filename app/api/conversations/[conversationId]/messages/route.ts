@@ -280,6 +280,42 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return { status: "success" as const, data: payload };
     },
   });
+  registry.register({
+    name: "search_members",
+    description: "Look up members by name and/or words describing their publicly published profile, projects, skills or work. Use this for identity lookups such as 'find Nestor who is building AURACLE', even when the requester has no confirmed opportunity. Searches only published public profiles; it does not use private conversations or private facts and does not require opportunity-matching consent because it is a lookup of information the member chose to publish. Do not use this for anonymous candidate matching against an opportunity; use search_people for that.",
+    risk: "read",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", description: "Optional member name or partial name." },
+        query: { type: "string", description: "Optional words describing the member's publicly shared project, role, skills or profile." }
+      },
+      required: []
+    },
+    parseInput(value: unknown) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid input");
+      const input = value as Record<string, unknown>;
+      const name = typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
+      const query = typeof input.query === "string" ? input.query.trim().slice(0, 300) : "";
+      if (!name && !query) throw new Error("A name or public profile query is required");
+      return { name, query };
+    },
+    async execute(input: { name: string; query: string }) {
+      const headers = new Headers(request.headers);
+      headers.delete("content-length");
+      const response = await fetch(new URL("/api/member-search", request.url), {
+        method: "POST", headers, body: JSON.stringify(input), cache: "no-store",
+      });
+      const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+      if (!response.ok) return {
+        status: response.status === 400 ? "needs_clarification" as const : "rejected" as const,
+        message: typeof payload?.error === "string" ? payload.error : "The public member search could not be completed.",
+        reasonCode: "MEMBER_SEARCH_FAILED",
+      };
+      return { status: "success" as const, data: payload };
+    },
+  });
   const toolContext = {
     actorPersonId: personId,
     activeOrganisationId: null,
