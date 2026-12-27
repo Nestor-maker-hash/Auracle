@@ -7,6 +7,20 @@ import { runAssistantTurn } from "@/lib/ai/orchestrator";
 import { AIToolRegistry } from "@/lib/ai/tool-registry";
 import { AI_CONSTITUTION_VERSION } from "@/lib/ai/policy";
 import type { AIMessage } from "@/lib/ai/types";
+function shouldExecuteProfileBuild(userMessage: string, history: AIMessage[]) {
+  const current = userMessage.trim().toLowerCase();
+  const explicitProfileRequest =
+    /\b(?:create|build|make|prepare|fill|write|generate|do)\b.{0,55}\b(?:my|me)\b.{0,35}\bprofile\b/.test(current) ||
+    /\bmy profile\b.{0,35}\b(?:create|build|make|prepare|fill|write|generate|do)\b/.test(current) ||
+    /\b(?:use|based on|from)\b.{0,45}\b(?:what you know about me|what you already know|our conversations|my information)\b/.test(current);
+  if (explicitProfileRequest) return true;
+  const priorAssistantAskedToBuild = history.some((item) => item.role === "assistant" &&
+    /(?:public profile|profile draft|save this as a private draft|first.person.{0,20}(?:statement|description|tagline)|profile builder)/i.test(item.content));
+  const shortActionReply = /^(?:yes|yes please|go ahead|just do it|do it|use what you know|use what you already know|justdoit|okay|ok)$/i.test(current);
+  return priorAssistantAskedToBuild && shortActionReply;
+}
+
+
 import { extractOpportunityDraft } from "@/lib/intelligence/extract-opportunity";
 import { extractPersonFacts } from "@/lib/intelligence/extract-person-facts";
 
@@ -196,7 +210,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       });
       const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
       if (!response.ok) return {
-        status: response.status === 409 ? "needs_clarification" as const : "rejected" as const,
+        status: response.status === 409 || response.status === 422 ? "needs_clarification" as const : "rejected" as const,
         message: typeof payload?.error === "string" ? payload.error : "The profile draft could not be prepared.",
         reasonCode: "PROFILE_DRAFT_FAILED",
       };
@@ -259,20 +273,34 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return { status: "success" as const, data: payload };
     },
   });
-  const result = await runAssistantTurn(
-    { conversationId, userMessage: content, purpose: "assistant" },
-    trustedHistory,
-    {
-      actorPersonId: personId,
-      activeOrganisationId: null,
-      purpose: "assistant",
-      conversationId,
-      constitutionVersion: AI_CONSTITUTION_VERSION,
-    },
-    registry,
-    async () => false,
-    privateOpportunityContext,
-  );
+  const toolContext = {
+    actorPersonId: personId,
+    activeOrganisationId: null,
+    purpose: "assistant",
+    conversationId,
+    constitutionVersion: AI_CONSTITUTION_VERSION,
+  };
+  const result = shouldExecuteProfileBuild(content, trustedHistory)
+    ? await (async () => {
+        const toolResult = await registry.execute("build_public_profile", {}, toolContext, async () => false);
+        const payload = toolResult.data && typeof toolResult.data === "object" ? toolResult.data as Record<string, unknown> : null;
+        const responseText = toolResult.status === "success"
+          ? (typeof payload?.message === "string" ? payload.message : "Your private profile draft is ready. Review it in My Intelligence; it has not been published.")
+          : (toolResult.message || "I couldn't complete the profile draft. I'll explain exactly what information is missing rather than ask you to write a tagline.");
+        return {
+          status: toolResult.status === "needs_clarification" ? "needs_clarification" as const : "complete" as const,
+          message: responseText,
+          toolResults: [toolResult],
+        };
+      })()
+    : await runAssistantTurn(
+        { conversationId, userMessage: content, purpose: "assistant" },
+        trustedHistory,
+        toolContext,
+        registry,
+        async () => false,
+        privateOpportunityContext,
+      );
 
   if (result.status !== "complete" && result.status !== "needs_clarification") {
     console.error("[AURACLE_CHAT_FAILURE]", {
