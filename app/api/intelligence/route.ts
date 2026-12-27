@@ -52,7 +52,7 @@ export async function GET() {
       .order("updated_at", { ascending: false })
       .limit(50),
     admin.from("person_public_profiles")
-      .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at,profile_field_evidence")
+      .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at,profile_field_evidence,private_draft")
       .eq("person_id", personId)
       .maybeSingle(),
   ]);
