@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest) {
 
   const admin = createAdminClient();
   const { data: existing } = await admin.from("person_public_profiles")
-    .select("slug,is_published,published_at,display_name")
+    .select("slug,is_published,published_at,display_name,private_draft")
     .eq("person_id", personId).maybeSingle();
 
   const row: Record<string, unknown> = { person_id: personId };
@@ -91,6 +91,12 @@ export async function PATCH(request: NextRequest) {
   const allowMatching = typeof body.allow_matching === "boolean" ? body.allow_matching : false;
   if (isPublished && !displayName.trim()) {
     return NextResponse.json({ error: "Add a display name before publishing your profile." }, { status: 400 });
+  }
+  if (body.publish_private_draft === true) {
+    if (!existing?.private_draft || !isPublished) {
+      return NextResponse.json({ error: "A saved private draft is required before publishing this reviewed version." }, { status: 409 });
+    }
+    row.private_draft = null;
   }
   row.is_published = isPublished;
   row.allow_matching = allowMatching;
