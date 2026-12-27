@@ -281,6 +281,56 @@ export async function POST(request: NextRequest, context: RouteContext) {
     },
   });
   registry.register({
+    name: "search_relationship_matches",
+    description: "Search the dedicated Relationship Discovery directory when the user asks to find a dating or romantic relationship match (for example, a woman who is tall, fair-complexioned and open to a relationship). This is separate from ordinary public profile search and professional opportunity matching. Searches only members who explicitly opted into Relationship Discovery and use only their self-declared relationship profile fields. Parse the user's criteria into genderIdentity, heightDescription or minHeightCm, appearance, relationshipIntent and location. Do not infer any member's gender, height, complexion, relationship status or intentions from photos, names or ordinary public profiles. Missing information is unknown, not a mismatch. Do not use search_members or search_people for dating searches.",
+    risk: "read",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        genderIdentity: { type: "string", description: "Requested self-described gender identity, if stated." },
+        heightDescription: { type: "string", description: "A qualitative height preference such as tall or short; do not invent a numeric threshold." },
+        minHeightCm: { type: "number", description: "Only use when the user gives an explicit numeric minimum height in centimetres." },
+        appearance: { type: "string", description: "Requested self-described appearance or complexion, if stated." },
+        relationshipIntent: { type: "string", description: "Requested relationship intention, such as long-term relationship." },
+        location: { type: "string", description: "Requested location or region, if stated." }
+      },
+      required: []
+    },
+    parseInput(value: unknown) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid input");
+      const input = value as Record<string, unknown>;
+      const fields = ["genderIdentity", "heightDescription", "appearance", "relationshipIntent", "location"] as const;
+      const parsed: Record<string, string | number | null> = {};
+      for (const field of fields) {
+        const item = input[field];
+        if (item !== undefined && item !== null && typeof item !== "string") throw new Error("Invalid relationship criteria");
+        parsed[field] = typeof item === "string" ? item.trim().slice(0, 200) : "";
+      }
+      const height = input.minHeightCm;
+      if (height !== undefined && height !== null && (typeof height !== "number" || !Number.isInteger(height) || height < 100 || height > 250)) {
+        throw new Error("Invalid minimum height");
+      }
+      parsed.minHeightCm = typeof height === "number" ? height : null;
+      if (!fields.some((field) => Boolean(parsed[field])) && parsed.minHeightCm === null) throw new Error("At least one relationship preference is required");
+      return parsed;
+    },
+    async execute(input: Record<string, string | number | null>) {
+      const headers = new Headers(request.headers);
+      headers.delete("content-length");
+      const response = await fetch(new URL("/api/relationship-discovery", request.url), {
+        method: "POST", headers, body: JSON.stringify(input), cache: "no-store",
+      });
+      const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+      if (!response.ok) return {
+        status: response.status === 400 ? "needs_clarification" as const : "rejected" as const,
+        message: typeof payload?.error === "string" ? payload.error : "Relationship discovery could not be completed.",
+        reasonCode: "RELATIONSHIP_DISCOVERY_FAILED",
+      };
+      return { status: "success" as const, data: payload };
+    },
+  });
+  registry.register({
     name: "search_members",
     description: "Look up members by name and/or words describing their publicly published profile, projects, skills or work. Use this for identity lookups such as 'find Nestor who is building AURACLE', even when the requester has no confirmed opportunity. Searches only published public profiles; it does not use private conversations or private facts and does not require opportunity-matching consent because it is a lookup of information the member chose to publish. Do not use this for anonymous candidate matching against an opportunity; use search_people for that.",
     risk: "read",
