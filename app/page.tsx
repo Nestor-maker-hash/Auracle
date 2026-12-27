@@ -139,9 +139,6 @@ function readableLabel(value: string): string {
 export default function Home() {
   const router = useRouter();
   const [draft, setDraft] = useState("");
-  const [keyboardShift, setKeyboardShift] = useState(false);
-  const [keyboardSymbols, setKeyboardSymbols] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [showIntelligence, setShowIntelligence] = useState(false);
@@ -423,16 +420,6 @@ export default function Home() {
     }
   }
 
-  function insertInboxKeyboardKey(key: string) {
-    if (key === "shift") { setKeyboardShift((current) => !current); return; }
-    if (key === "backspace") { setChatDraft((current) => current.slice(0, -1)); return; }
-    if (key === "space") { setChatDraft((current) => current + " "); return; }
-    if (key === "enter") { setChatDraft((current) => current + "\n"); return; }
-    const value = keyboardShift ? key.toUpperCase() : key;
-    setChatDraft((current) => current + value);
-    if (keyboardShift && key.length === 1) setKeyboardShift(false);
-  }
-
   async function sendInboxMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     const content = chatDraft.trim();
@@ -564,16 +551,6 @@ export default function Home() {
     setMobileMenu(false);
   }
 
-  function insertKeyboardKey(key: string) {
-    if (key === "shift") { setKeyboardShift((current) => !current); return; }
-    if (key === "backspace") { setDraft((current) => current.slice(0, -1)); return; }
-    if (key === "space") { setDraft((current) => current + " "); return; }
-    if (key === "enter") { setDraft((current) => current + "\n"); return; }
-    const value = keyboardShift ? key.toUpperCase() : key;
-    setDraft((current) => current + value);
-    if (keyboardShift && key.length === 1) setKeyboardShift(false);
-  }
-
   async function sendMessage(event?: FormEvent<HTMLFormElement>, value?: string) {
     event?.preventDefault();
     const text = (value ?? draft).trim();
@@ -682,23 +659,9 @@ export default function Home() {
                         ))}
                       </div>
                       <form className="inbox-composer" onSubmit={sendInboxMessage}>
-                        <textarea value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} inputMode="none" rows={2} maxLength={8000} placeholder="Write a message…" aria-label="Write a private message" />
+                        <textarea value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} enterKeyHint="send" onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendInboxMessage(); } }} rows={2} maxLength={8000} placeholder="Write a message…" aria-label="Write a private message" />
                         <button className="discovery-search" type="submit" disabled={!chatDraft.trim() || chatSending}>{chatSending ? "Sending…" : "Send message"} <ArrowUp size={14} /></button>
                       </form>
-                      {keyboardVisible && <div className="auracle-keyboard" aria-label="AURACLE private chat keyboard">
-                        {(keyboardSymbols ? ["1234567890", "@#$%&-*()"] : ["qwertyuiop", "asdfghjkl", "zxcvbnm"]).map((row, rowIndex) => <div className={`auracle-key-row row-${rowIndex}`} key={row}>
-                          {row.split("").map((key) => <button type="button" className="auracle-key" key={key} onClick={() => insertInboxKeyboardKey(key)}>{keyboardShift && !keyboardSymbols ? key.toUpperCase() : key}</button>)}
-                          {rowIndex === 2 && !keyboardSymbols && <button type="button" className={`auracle-key auracle-key-function ${keyboardShift ? "selected" : ""}`} onClick={() => insertInboxKeyboardKey("shift")} aria-label="Shift">⇧</button>}
-                          {rowIndex === 2 && <button type="button" className="auracle-key auracle-key-function" onClick={() => insertInboxKeyboardKey("backspace")} aria-label="Backspace">⌫</button>}
-                        </div>)}
-                        <div className="auracle-key-row auracle-key-bottom">
-                          <button type="button" className="auracle-key auracle-key-function" onClick={() => setKeyboardSymbols((current) => !current)}>{keyboardSymbols ? "ABC" : "?123"}</button>
-                          <button type="button" className="auracle-key auracle-key-function" onClick={() => insertInboxKeyboardKey(",")}>,</button>
-                          <button type="button" className="auracle-key auracle-key-space" onClick={() => insertInboxKeyboardKey("space")}>AURACLE · space</button>
-                          <button type="button" className="auracle-key auracle-key-function" onClick={() => insertInboxKeyboardKey(".")}>.</button>
-                          <button type="button" className="auracle-key auracle-key-enter" onClick={() => insertInboxKeyboardKey("enter")}>↵</button>
-                        </div>
-                      </div>}
                     </section>
                   ) : (
                     <>
@@ -876,25 +839,11 @@ export default function Home() {
 
         {!showDiscover && !showInbox && <div className="composer-wrap">
           <form className="composer" onSubmit={sendMessage}>
-            <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} inputMode="none" autoComplete="off" placeholder="Tell AURACLE what you're looking for..." rows={2} aria-label="Message AURACLE" />
+            <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} enterKeyHint="send" autoComplete="off" placeholder="Tell AURACLE what you're looking for..." rows={2} aria-label="Message AURACLE" />
             <div className="composer-bottom">
-              <div className="composer-tools"><button type="button" className="tool-button" title="Add context" aria-label="Add context"><Plus size={17} /></button><span className="composer-hint">AURACLE keyboard · Your message stays in your control.</span></div>
-              <div className="composer-submit"><button type="button" className="keyboard-toggle" onClick={() => setKeyboardVisible((current) => !current)} aria-expanded={keyboardVisible} aria-label={keyboardVisible ? "Hide AURACLE keyboard" : "Show AURACLE keyboard"}>{keyboardVisible ? "Hide keys" : "AURACLE keys"}</button><button type="button" className="voice-button" aria-label="Voice input (coming later)"><AudioLines size={17} /></button><button type="submit" className="send-button" disabled={!draft.trim() || sending} aria-label="Send message"><ArrowUp size={18} /></button></div>
+              <div className="composer-tools"><button type="button" className="tool-button" title="Add context" aria-label="Add context"><Plus size={17} /></button><span className="composer-hint">Your message stays in your control.</span></div>
+              <div className="composer-submit"><button type="button" className="voice-button" aria-label="Voice input (coming later)"><AudioLines size={17} /></button><button type="submit" className="send-button" disabled={!draft.trim() || sending} aria-label="Send message"><ArrowUp size={18} /></button></div>
             </div>
-            {keyboardVisible && <div className="auracle-keyboard" aria-label="AURACLE on-screen keyboard">
-              {(keyboardSymbols ? ["1234567890", "@#$%&-*()"] : ["qwertyuiop", "asdfghjkl", "zxcvbnm"]).map((row, rowIndex) => <div className={`auracle-key-row row-${rowIndex}`} key={row}>
-                {row.split("").map((key) => <button type="button" className="auracle-key" key={key} onClick={() => insertKeyboardKey(key)}>{keyboardShift && !keyboardSymbols ? key.toUpperCase() : key}</button>)}
-                {rowIndex === 2 && !keyboardSymbols && <button type="button" className={`auracle-key auracle-key-function ${keyboardShift ? "selected" : ""}`} onClick={() => insertKeyboardKey("shift")} aria-label="Shift">⇧</button>}
-                {rowIndex === 2 && <button type="button" className="auracle-key auracle-key-function" onClick={() => insertKeyboardKey("backspace")} aria-label="Backspace">⌫</button>}
-              </div>)}
-              <div className="auracle-key-row auracle-key-bottom">
-                <button type="button" className="auracle-key auracle-key-function" onClick={() => setKeyboardSymbols((current) => !current)}>{keyboardSymbols ? "ABC" : "?123"}</button>
-                <button type="button" className="auracle-key auracle-key-function" onClick={() => insertKeyboardKey(",")}>,</button>
-                <button type="button" className="auracle-key auracle-key-space" onClick={() => insertKeyboardKey("space")}>AURACLE · space</button>
-                <button type="button" className="auracle-key auracle-key-function" onClick={() => insertKeyboardKey(".")}>.</button>
-                <button type="button" className="auracle-key auracle-key-enter" onClick={() => insertKeyboardKey("enter")}>↵</button>
-              </div>
-            </div>}
           </form>
           <p className="disclaimer">AURACLE can make mistakes. You stay in control of every important action.</p>
         </div>}
