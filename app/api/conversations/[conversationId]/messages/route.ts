@@ -57,8 +57,8 @@ function isOrdinaryConversationOnly(message: string) {
 function shouldExecuteProfileBuild(userMessage: string, history: AIMessage[]) {
   const current = userMessage.trim().toLowerCase();
   const explicitProfileRequest =
-    /\b(?:create|build|make|prepare|fill|write|generate|do)\b.{0,55}\b(?:my|me)\b.{0,35}\bprofile\b/.test(current) ||
-    /\bmy profile\b.{0,35}\b(?:create|build|make|prepare|fill|write|generate|do)\b/.test(current) ||
+    /\b(?:create|build|make|prepare|fill|write|generate|redo|rebuild|revise|refresh|update|rewrite|do)\b.{0,55}\b(?:my|me)\b.{0,35}\bprofile\b/.test(current) ||
+    /\bmy profile\b.{0,35}\b(?:create|build|make|prepare|fill|write|generate|redo|rebuild|revise|refresh|update|rewrite|do)\b/.test(current) ||
     /\b(?:use|based on|from)\b.{0,45}\b(?:what you know about me|what you already know|our conversations|my information)\b/.test(current);
   if (explicitProfileRequest) return true;
   const priorAssistantAskedToBuild = history.some((item) => item.role === "assistant" &&
