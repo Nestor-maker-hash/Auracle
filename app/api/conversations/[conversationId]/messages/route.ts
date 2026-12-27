@@ -39,6 +39,11 @@ function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage
   return combined || userMessage.trim().slice(0, 500);
 }
 
+function isOrdinaryConversationOnly(message: string) {
+  const text = message.trim().toLowerCase().replace(/[.!?…]+$/g, "").trim();
+  return /^(?:i love you|love you|thank you|thanks|thx|good morning|good afternoon|good evening|hello|hi|hey|how are you|i am fine|i'm fine|okay|ok|got it|nice|lol|haha|hahaha|good night)$/.test(text);
+}
+
 function shouldExecuteProfileBuild(userMessage: string, history: AIMessage[]) {
   const current = userMessage.trim().toLowerCase();
   const explicitProfileRequest =
@@ -378,7 +383,15 @@ export async function POST(request: NextRequest, context: RouteContext) {
     constitutionVersion: AI_CONSTITUTION_VERSION,
   };
   const immediateMemberSearchQuery = buildImmediateMemberSearchQuery(content, trustedHistory);
-  const result = shouldExecuteProfileBuild(content, trustedHistory)
+  const result = isOrdinaryConversationOnly(content)
+    ? {
+        status: "complete" as const,
+        message: /^(?:i love you|love you)$/.test(content.trim().toLowerCase().replace(/[.!?…]+$/g, "").trim())
+          ? "That’s kind of you to say. I’m here to help and support you."
+          : "Thanks for sharing that. I’m here with you—what would you like to do next?",
+        toolResults: [],
+      }
+    : shouldExecuteProfileBuild(content, trustedHistory)
     ? await (async () => {
         const toolResult = await registry.execute("build_public_profile", {}, toolContext, async () => false);
         const payload = toolResult.data && typeof toolResult.data === "object" ? toolResult.data as Record<string, unknown> : null;
@@ -402,7 +415,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
           const count = Array.isArray(data?.results) ? data.results.length : 0;
           const messageText = toolResult.status === "success"
             ? count
-              ? `I searched ${typeof data?.searchedPublishedProfiles === "number" ? data.searchedPublishedProfiles : "the"} published profiles. Here are the closest matches. Any details not stated on a profile are marked unknown; you can review a profile and send a message request if someone looks suitable.`
+              ? `I reviewed ${typeof data?.searchedPublishedProfiles === "number" ? data.searchedPublishedProfiles : "the"} published profiles and found ${typeof data?.matchingPublishedProfiles === "number" ? data.matchingPublishedProfiles : count} potentially relevant match${(typeof data?.matchingPublishedProfiles === "number" ? data.matchingPublishedProfiles : count) === 1 ? "" : "es"}. Here are the closest results. Details not stated on a profile remain unknown; review a profile before sending a message request.`
               : "I searched the published public profiles, but found no matching published profile for that request. That does not mean the person does not exist; there may be no suitable public profile yet."
             : (toolResult.message || "I couldn't complete that public-profile search. Please try again.");
           return {
