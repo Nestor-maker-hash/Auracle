@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
     // Keep an unstructured request together as one concept. Scoring its words
     // independently made long requests look artificially irrelevant.
     label: "Overall request relevance",
-    terms: fallbackTerms,
+    terms: [fallbackTerms.join(" ")],
     weight: 1,
   }] : [];
   const admin = createAdminClient();
