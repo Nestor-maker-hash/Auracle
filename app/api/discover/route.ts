@@ -28,7 +28,7 @@ function textValue(value: unknown): string {
   if (value && typeof value === "object") return Object.values(value as Record<string, unknown>).map(textValue).join(" ");
   return "";
 }
-\n
+
 export async function POST(request: NextRequest) {
   const { supabase, user, personId } = await getAuthenticatedPerson();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
