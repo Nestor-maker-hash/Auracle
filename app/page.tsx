@@ -109,6 +109,28 @@ type OpportunityDraft = {
   unknowns: string[];
 };
 
+type RelationshipDiscoveryDraft = {
+  discovery_enabled: boolean;
+  display_name: string;
+  about_me: string;
+  gender_identity: string;
+  relationship_intent: string;
+  height_cm: string;
+  height_description: string;
+  appearance_description: string;
+  location_label: string;
+  seeking_gender_identities: string[];
+  preferred_height_min_cm: string;
+  preferred_height_max_cm: string;
+  preferred_appearance_description: string;
+  preferred_location_label: string;
+};
+const emptyRelationshipDiscovery: RelationshipDiscoveryDraft = {
+  discovery_enabled: false, display_name: "", about_me: "", gender_identity: "",
+  relationship_intent: "", height_cm: "", height_description: "", appearance_description: "",
+  location_label: "", seeking_gender_identities: [], preferred_height_min_cm: "",
+  preferred_height_max_cm: "", preferred_appearance_description: "", preferred_location_label: "",
+};
 type ProfileFieldEvidence = { field: string; sourceMessageId: string; excerpt: string; basis: string };
 type PublicProfileDraft = {
   slug: string; display_name: string; headline: string; bio: string; location_label: string;
@@ -148,6 +170,11 @@ export default function Home() {
   const [intelligenceFacts, setIntelligenceFacts] = useState<IntelligenceFact[]>([]);
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
   const [publicProfile, setPublicProfile] = useState<PublicProfileDraft>(emptyPublicProfile);
+  const [relationshipProfile, setRelationshipProfile] = useState<RelationshipDiscoveryDraft>(emptyRelationshipDiscovery);
+  const [relationshipLoading, setRelationshipLoading] = useState(true);
+  const [relationshipSaving, setRelationshipSaving] = useState(false);
+  const [relationshipError, setRelationshipError] = useState("");
+  const [relationshipSaved, setRelationshipSaved] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
@@ -245,6 +272,66 @@ export default function Home() {
       .finally(() => { if (!cancelled) setProfileLoading(false); });
     return () => { cancelled = true; };
   }, [showIntelligence, authenticated]);
+
+  useEffect(() => {
+    if (!showIntelligence || !authenticated) return;
+    let cancelled = false;
+    fetch("/api/relationship-discovery", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load relationship discovery settings.");
+        return response.json() as Promise<{ profile: Record<string, unknown> | null }>;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        const profile = data.profile ?? {};
+        setRelationshipProfile({
+          ...emptyRelationshipDiscovery,
+          ...profile,
+          height_cm: profile.height_cm === null || profile.height_cm === undefined ? "" : String(profile.height_cm),
+          preferred_height_min_cm: profile.preferred_height_min_cm === null || profile.preferred_height_min_cm === undefined ? "" : String(profile.preferred_height_min_cm),
+          preferred_height_max_cm: profile.preferred_height_max_cm === null || profile.preferred_height_max_cm === undefined ? "" : String(profile.preferred_height_max_cm),
+          seeking_gender_identities: Array.isArray(profile.seeking_gender_identities) ? profile.seeking_gender_identities as string[] : [],
+        } as RelationshipDiscoveryDraft);
+      })
+      .catch((error) => { if (!cancelled) setRelationshipError(error instanceof Error ? error.message : "Unable to load relationship discovery."); })
+      .finally(() => { if (!cancelled) setRelationshipLoading(false); });
+    return () => { cancelled = true; };
+  }, [showIntelligence, authenticated]);
+
+  async function saveRelationshipProfile() {
+    if (relationshipSaving) return;
+    setRelationshipSaving(true);
+    setRelationshipError("");
+    setRelationshipSaved(false);
+    try {
+      const response = await fetch("/api/relationship-discovery", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...relationshipProfile,
+          height_cm: relationshipProfile.height_cm.trim() ? Number(relationshipProfile.height_cm) : null,
+          preferred_height_min_cm: relationshipProfile.preferred_height_min_cm.trim() ? Number(relationshipProfile.preferred_height_min_cm) : null,
+          preferred_height_max_cm: relationshipProfile.preferred_height_max_cm.trim() ? Number(relationshipProfile.preferred_height_max_cm) : null,
+        }),
+      });
+      const data = await response.json() as { error?: string; profile?: Record<string, unknown> };
+      if (!response.ok || !data.profile) throw new Error(data.error || "Unable to save relationship discovery.");
+      const profile = data.profile;
+      setRelationshipProfile({
+        ...emptyRelationshipDiscovery,
+        ...profile,
+        height_cm: profile.height_cm === null || profile.height_cm === undefined ? "" : String(profile.height_cm),
+        preferred_height_min_cm: profile.preferred_height_min_cm === null || profile.preferred_height_min_cm === undefined ? "" : String(profile.preferred_height_min_cm),
+        preferred_height_max_cm: profile.preferred_height_max_cm === null || profile.preferred_height_max_cm === undefined ? "" : String(profile.preferred_height_max_cm),
+        seeking_gender_identities: Array.isArray(profile.seeking_gender_identities) ? profile.seeking_gender_identities as string[] : [],
+      } as RelationshipDiscoveryDraft);
+      setRelationshipSaved(true);
+    } catch (error) {
+      setRelationshipError(error instanceof Error ? error.message : "Unable to save relationship discovery.");
+    } finally {
+      setRelationshipSaving(false);
+    }
+  }
 
   async function savePublicProfile(publish: boolean, unpublish = false) {
     if (profileSaving) return;
@@ -924,6 +1011,32 @@ export default function Home() {
                     {publicProfile.is_published && <button className="record-action muted" onClick={() => void savePublicProfile(false, true)} disabled={profileSaving}>Make profile private</button>}
                   </div>
                   <p className="record-note">Publishing makes only the fields above public. It does not publish conversations, private intelligence, contact details or opportunity drafts.</p>
+                </>
+              )}
+            </div>
+            <div className="intelligence-section public-profile-editor relationship-discovery-editor">
+              <div className="section-heading"><h3>Relationship discovery</h3><span>{relationshipProfile.discovery_enabled ? "Opted in" : "Off"}</span></div>
+              <p className="profile-editor-note">A separate dating and relationship matching space. This profile is private and is shown only within Relationship Discovery to members who have also opted in. It is never added to your ordinary public profile.</p>
+              {relationshipLoading ? <p className="record-note">Loading relationship settings…</p> : (
+                <>
+                  <label>Display name<input value={relationshipProfile.display_name} maxLength={100} onChange={(event) => setRelationshipProfile((p) => ({ ...p, display_name: event.target.value }))} placeholder="Name shown in relationship discovery" /></label>
+                  <label>About me<textarea value={relationshipProfile.about_me} maxLength={1200} rows={3} onChange={(event) => setRelationshipProfile((p) => ({ ...p, about_me: event.target.value }))} placeholder="A short introduction you are comfortable sharing with opted-in members" /></label>
+                  <label>How do you describe your gender identity?<input value={relationshipProfile.gender_identity} maxLength={100} onChange={(event) => setRelationshipProfile((p) => ({ ...p, gender_identity: event.target.value }))} placeholder="Optional — self-described" /></label>
+                  <label>What kind of relationship are you open to?<input value={relationshipProfile.relationship_intent} maxLength={120} onChange={(event) => setRelationshipProfile((p) => ({ ...p, relationship_intent: event.target.value }))} placeholder="e.g. Long-term relationship, getting to know someone" /></label>
+                  <label>Height (cm, optional)<input type="number" min={100} max={250} value={relationshipProfile.height_cm} onChange={(event) => setRelationshipProfile((p) => ({ ...p, height_cm: event.target.value }))} placeholder="e.g. 175" /></label>
+                  <label>How would you describe your height?<input value={relationshipProfile.height_description} maxLength={100} onChange={(event) => setRelationshipProfile((p) => ({ ...p, height_description: event.target.value }))} placeholder="e.g. Tall, average height, short" /></label>
+                  <label>Appearance or complexion description (optional)<input value={relationshipProfile.appearance_description} maxLength={500} onChange={(event) => setRelationshipProfile((p) => ({ ...p, appearance_description: event.target.value }))} placeholder="Only what you choose to describe about yourself" /></label>
+                  <label>Location or region<input value={relationshipProfile.location_label} maxLength={120} onChange={(event) => setRelationshipProfile((p) => ({ ...p, location_label: event.target.value }))} placeholder="City, region or open to long distance" /></label>
+                  <label>Who are you open to meeting? (gender identities, optional)<input value={relationshipProfile.seeking_gender_identities.join(", ")} onChange={(event) => setRelationshipProfile((p) => ({ ...p, seeking_gender_identities: parseProfileList(event.target.value).slice(0, 12) }))} placeholder="Self-described identities, comma separated" /></label>
+                  <label>Preferred minimum height (cm, optional)<input type="number" min={100} max={250} value={relationshipProfile.preferred_height_min_cm} onChange={(event) => setRelationshipProfile((p) => ({ ...p, preferred_height_min_cm: event.target.value }))} placeholder="Optional" /></label>
+                  <label>Preferred maximum height (cm, optional)<input type="number" min={100} max={250} value={relationshipProfile.preferred_height_max_cm} onChange={(event) => setRelationshipProfile((p) => ({ ...p, preferred_height_max_cm: event.target.value }))} placeholder="Optional" /></label>
+                  <label>Other preferences about appearance (optional)<input value={relationshipProfile.preferred_appearance_description} maxLength={300} onChange={(event) => setRelationshipProfile((p) => ({ ...p, preferred_appearance_description: event.target.value }))} placeholder="Optional, self-described preferences" /></label>
+                  <label>Preferred location or distance (optional)<input value={relationshipProfile.preferred_location_label} maxLength={120} onChange={(event) => setRelationshipProfile((p) => ({ ...p, preferred_location_label: event.target.value }))} placeholder="e.g. Same city, anywhere in Nigeria" /></label>
+                  <label className="profile-matching-toggle"><input type="checkbox" checked={relationshipProfile.discovery_enabled} onChange={(event) => setRelationshipProfile((p) => ({ ...p, discovery_enabled: event.target.checked }))} /> I explicitly opt into Relationship Discovery and agree that the fields above may be shown to other opted-in members for relationship matching.</label>
+                  {relationshipError && <p className="profile-editor-error" role="alert">{relationshipError}</p>}
+                  {relationshipSaved && <p className="profile-editor-success">Relationship settings saved.</p>}
+                  <div className="record-actions profile-editor-actions"><button className="record-action" onClick={() => void saveRelationshipProfile()} disabled={relationshipSaving}>{relationshipSaving ? "Saving…" : "Save relationship settings"}</button></div>
+                  <p className="record-note">You can switch discovery off at any time. Turning it off removes you from future relationship searches. AURACLE does not infer your attributes from photos or your public profile.</p>
                 </>
               )}
             </div>
