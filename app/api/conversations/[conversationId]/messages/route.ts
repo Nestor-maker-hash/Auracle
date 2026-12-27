@@ -275,6 +275,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
   );
 
   if (result.status !== "complete" && result.status !== "needs_clarification") {
+    console.error("[AURACLE_CHAT_FAILURE]", {
+      stage: "assistant_generation",
+      conversationId,
+      reason: result.status === "unavailable" ? "AI_PROVIDER_NOT_CONFIGURED" : result.reason,
+    });
     return NextResponse.json({
       message,
       aiError: result.status === "unavailable" ? "AI_PROVIDER_NOT_CONFIGURED" : result.reason,
@@ -368,7 +373,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
             durationText: item.duration_text,
             requirements: item.requirements,
             unknowns: item.unknowns,
-          })).catch(() => null),
+          }))).catch(() => null),
           extractPersonFacts(userSourceMessages).catch(() => []),
         ]);
 
