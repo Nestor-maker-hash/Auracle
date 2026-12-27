@@ -9,7 +9,7 @@ type Evidence = {
   field: string;
   sourceMessageId: string;
   excerpt: string;
-  basis: "explicit_identity" | "explicit_project";
+  basis: "explicit_identity" | "explicit_project" | "user_confirmed_fact";
 };
 
 function isRecruitmentOrOpportunityContext(title: string, content: string) {
@@ -20,7 +20,7 @@ function isRecruitmentOrOpportunityContext(title: string, content: string) {
 function extractName(messages: Array<{ id: string; content: string; title: string }>) {
   for (const message of messages) {
     if (isRecruitmentOrOpportunityContext(message.title, message.content)) continue;
-    const match = message.content.match(/\bmy name is\s+([A-Z][\p{L}'-]{1,40})/iu);
+    const match = message.content.match(/\bmy name is\s+([A-Z][\p{L}'-]{1,40}(?:\s+[A-Z][\p{L}'-]{1,40}){0,3})/iu);
     if (match) return { value: match[1], evidence: { field: "display_name", sourceMessageId: message.id, excerpt: match[0], basis: "explicit_identity" as const } };
   }
   return null;
@@ -93,7 +93,47 @@ export async function POST() {
 
   const name = extractName(source);
   const project = extractProject(source);
-  if (!name && !project) {
+
+  const { data: confirmedFacts, error: factsError } = await admin.from("person_fact_records")
+    .select("id,fact_key,fact_value,source_message_id,epistemic_status")
+    .eq("person_id", personId)
+    .eq("status", "confirmed")
+    .in("epistemic_status", ["user_confirmed", "user_stated"])
+    .not("source_message_id", "is", null)
+    .order("updated_at", { ascending: false })
+    .limit(100);
+  if (factsError) return NextResponse.json({ error: "Unable to load your confirmed private profile facts." }, { status: 500 });
+
+  const confirmedProfileFields: Record<string, unknown> = {};
+  const factEvidence: Evidence[] = [];
+  const fieldMap: Record<string, string> = {
+    skills: "skills",
+    interests: "interests",
+    experience_level: "experience_level",
+    languages: "languages",
+    work_preferences: "work_preferences",
+    availability: "availability",
+    professional_summary: "bio",
+    portfolio_url: "portfolio_url",
+    product_categories: "products",
+    services_offered: "services",
+  };
+  for (const fact of confirmedFacts ?? []) {
+    const field = fieldMap[String(fact.fact_key)];
+    if (!field || field in confirmedProfileFields) continue;
+    const value = fact.fact_value;
+    const valid = typeof value === "string" ? value.trim().length > 0
+      : Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim().length > 0);
+    if (!valid) continue;
+    confirmedProfileFields[field] = value;
+    factEvidence.push({
+      field,
+      sourceMessageId: String(fact.source_message_id),
+      excerpt: (typeof value === "string" ? value : value.join(", ")).slice(0, 500),
+      basis: "user_confirmed_fact",
+    });
+  }
+  if (!name && !project && factEvidence.length === 0) {
     return NextResponse.json({
       error: "I couldn't find enough first-person information to create a reliable profile. Tell me your name or describe something you personally do or build.",
     }, { status: 422 });
@@ -115,10 +155,12 @@ export async function POST() {
     work_preferences: [],
     portfolio_url: "",
     website_url: "",
+    ...confirmedProfileFields,
   };
   const evidence: Evidence[] = [
     ...(name ? [name.evidence] : []),
     ...(project?.evidence ?? []),
+    ...factEvidence,
   ];
 
   const { data: existing, error: existingError } = await admin.from("person_public_profiles")
@@ -151,6 +193,6 @@ export async function POST() {
     status: "saved_private_draft",
     draft,
     evidence,
-    message: "I created a conservative private draft. Skills, experience level, availability and preferences are blank because I don't have reliable first-person evidence for them. Nothing has been published and matching remains off.",
+    message: "I created your private profile draft using your own explicit conversation statements and confirmed private facts. Unsupported fields remain blank. Nothing has been published and matching remains off.",
   });
 }
