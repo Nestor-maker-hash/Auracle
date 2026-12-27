@@ -50,14 +50,14 @@ function buildImmediateMemberSearchQuery(userMessage: string, history: AIMessage
   return combined || userMessage.trim().slice(0, 500);
 }
 function extractRequestedMemberName(message: string) {
-  const match = message.match(/\\b(?:named|name is|called)\\s+([a-z][a-z'-]{1,39})\\b/i);
+  const match = message.match(/\b(?:named|name is|called)\s+([a-z][a-z'-]{1,39})\b/i);
   return match?.[1]?.trim() ?? "";
 }
 
 function searchQueryWithoutName(message: string) {
   return message
-    .replace(/\\b(?:named|name is|called)\\s+[a-z][a-z'-]{1,39}\\b/ig, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\b(?:named|name is|called)\s+[a-z][a-z'-]{1,39}\b/ig, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 500);
 }
