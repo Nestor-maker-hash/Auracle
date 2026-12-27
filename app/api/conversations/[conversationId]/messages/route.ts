@@ -473,9 +473,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
       .slice(0, 20);
 
     const actionPayload = { discoveryMatches, publicProfileMatches, profileAction };
+    // Persist the assistant text and its interactive results in one database
+    // round-trip so a completed search can be returned to the chat sooner.
     const { data: assistantMessage, error: assistantInsertError } = await admin.from("conversation_messages")
-      .insert({ conversation_id: conversationId, role: "assistant", content: result.message })
-      .select("id,role,content,created_at")
+      .insert({
+        conversation_id: conversationId,
+        role: "assistant",
+        content: result.message,
+        action_payload: actionPayload,
+      })
+      .select("id,role,content,created_at,action_payload")
       .single();
 
     if (assistantInsertError || !assistantMessage) {
@@ -486,20 +493,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
         conversationId,
       });
       return NextResponse.json({ message, aiError: "ASSISTANT_MESSAGE_PERSISTENCE_FAILED" }, { status: 201 });
-    }
-
-    const { error: actionSaveError } = await admin.from("conversation_messages")
-      .update({ action_payload: actionPayload })
-      .eq("id", assistantMessage.id)
-      .eq("conversation_id", conversationId);
-    if (actionSaveError) {
-      console.error("[AURACLE_CHAT_FAILURE]", {
-        stage: "assistant_action_payload_update",
-        code: actionSaveError.code,
-        message: actionSaveError.message,
-        conversationId,
-        assistantMessageId: assistantMessage.id,
-      });
     }
 
     // Opportunity and person-fact extraction are secondary intelligence work.
@@ -676,7 +669,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
       assistantMessage: { ...assistantMessage, action_payload: actionPayload },
       discoveryMatches,
       profileAction,
-      ...(actionSaveError ? { actionPersistenceWarning: true } : {}),
     }, { status: 201 });
   } catch (cause) {
     console.error("[AURACLE_CHAT_FAILURE]", {
