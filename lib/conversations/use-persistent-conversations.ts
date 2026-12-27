@@ -46,6 +46,7 @@ export type ConversationMessage = {
   createdAt: number;
   discoveryMatches?: ConversationDiscoveryMatch[];
   publicProfileMatches?: ConversationPublicProfileMatch[];
+  relationshipMatches?: ConversationRelationshipMatch[];
   profileAction?: ConversationProfileAction;
   deliveryStatus?: "sending" | "failed";
 };
@@ -63,6 +64,7 @@ function toMessage(row: StoredMessage): ConversationMessage {
     createdAt: new Date(row.created_at).getTime(),
     discoveryMatches: row.action_payload?.discoveryMatches ?? undefined,
     publicProfileMatches: row.action_payload?.publicProfileMatches ?? undefined,
+    relationshipMatches: row.action_payload?.relationshipMatches ?? undefined,
     profileAction: row.action_payload?.profileAction ?? undefined,
   };
 }
