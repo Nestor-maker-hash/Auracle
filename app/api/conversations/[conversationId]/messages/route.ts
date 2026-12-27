@@ -302,15 +302,18 @@ export async function POST(request: NextRequest, context: RouteContext) {
         privateOpportunityContext,
       );
 
-  if (result.status !== "complete" && result.status !== "needs_clarification") {
+  if (result.status === "failed" || result.status === "unavailable") {
+    const aiError = result.status === "unavailable"
+      ? "AI_PROVIDER_NOT_CONFIGURED"
+      : result.reason;
     console.error("[AURACLE_CHAT_FAILURE]", {
       stage: "assistant_generation",
       conversationId,
-      reason: result.status === "unavailable" ? "AI_PROVIDER_NOT_CONFIGURED" : result.reason,
+      reason: aiError,
     });
     return NextResponse.json({
       message,
-      aiError: result.status === "unavailable" ? "AI_PROVIDER_NOT_CONFIGURED" : result.reason,
+      aiError,
     }, { status: 201 });
   }
 
