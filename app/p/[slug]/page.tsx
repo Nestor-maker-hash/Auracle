@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PublicProfileMessageButton from "@/components/public-profile-message-button";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 type PublicProfile = {
-  slug: string; display_name: string; headline: string; bio: string;
+  person_id: string; slug: string; display_name: string; headline: string; bio: string;
   location_label: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
   interests: string[]; languages: string[]; services: string[]; products: string[];
   work_preferences: string[]; portfolio_url: string; website_url: string;
@@ -21,7 +22,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const admin = createAdminClient();
   const { data } = await admin.from("person_public_profiles")
-    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
   if (!data) notFound();
   const profile = data as PublicProfile;
@@ -32,6 +33,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       <article className="public-profile-card">
         <p className="eyebrow">AURACLE MEMBER</p>
         <h1>{profile.display_name}</h1>
+        <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} />
         {profile.headline && <p className="public-profile-headline">{profile.headline}</p>}
         {profile.location_label && <p className="public-profile-location">{profile.location_label}</p>}
         {profile.bio && <section className="public-profile-section"><h2>About</h2><p>{profile.bio}</p></section>}
