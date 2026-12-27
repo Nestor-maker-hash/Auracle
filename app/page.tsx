@@ -782,7 +782,7 @@ export default function Home() {
                   {message.role === "assistant" && <div className="message-avatar"><Sparkles size={14} /></div>}
                   <div className="message-bubble">
                     {message.text}
-                    <span className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    <span className="message-time">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{message.deliveryStatus === "sending" ? " · Sending…" : message.deliveryStatus === "failed" ? " · Not sent" : ""}</span>
                     {message.role === "assistant" && message.profileAction && (
                       <div className="chat-profile-action-card">
                         <div className="chat-profile-action-copy"><strong>{message.profileAction.status === "saved_private_draft" ? "Your profile draft is ready" : "Your profile update is ready to review"}</strong><p>{message.profileAction.message}</p></div>
