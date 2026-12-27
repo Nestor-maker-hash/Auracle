@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -187,6 +187,19 @@ export default function Home() {
     deleteConversation,
   } = usePersistentConversations();
   const recent = useMemo(() => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt), [conversations]);
+
+  const conversationScrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep the newest message and the thinking indicator visible above the fixed composer.
+  useEffect(() => {
+    const container = conversationScrollRef.current;
+    if (!container || showInbox || showDiscover) return;
+    const frame = window.requestAnimationFrame(() => {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [messages, sending, activeId, showInbox, showDiscover]);
+
 
   // Keep chat composers anchored to the visible viewport, not the layout viewport.
   // Android browsers often leave the layout viewport unchanged when the keyboard opens.
@@ -602,7 +615,7 @@ export default function Home() {
           </div>
         </header>
 
-        <div className={`conversation ${hasMessages ? "conversation-active" : ""}`}>
+        <div ref={conversationScrollRef} className={`conversation ${hasMessages ? "conversation-active" : ""}`}>
           {showInbox ? (
             <div className="inbox-panel">
               <div className="inbox-heading">
