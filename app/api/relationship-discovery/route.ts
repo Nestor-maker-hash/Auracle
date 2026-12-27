@@ -17,6 +17,7 @@ type RelationshipProfile = {
   gender_identity: string;
   relationship_intent: string;
   height_cm: number | null;
+  height_description: string;
   appearance_description: string;
   location_label: string;
   seeking_gender_identities: string[];
@@ -61,7 +62,7 @@ export async function GET() {
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
   const admin = createAdminClient();
   const { data, error } = await admin.from("relationship_discovery_profiles")
-    .select("discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm,preferred_appearance_description,preferred_location_label,consented_at")
+    .select("discovery_enabled,display_name,about_me,gender_identity,relationship_intent,height_cm,height_description,appearance_description,location_label,seeking_gender_identities,preferred_height_min_cm,preferred_height_max_cm,preferred_appearance_description,preferred_location_label,consented_at")
     .eq("person_id", personId).maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to load relationship discovery settings." }, { status: 500 });
   return NextResponse.json({ profile: data });
@@ -81,7 +82,7 @@ export async function PATCH(request: NextRequest) {
   const aboutMe = cleanText(body.about_me, 1200);
   const genderIdentity = cleanText(body.gender_identity, 100);
   const relationshipIntent = cleanText(body.relationship_intent, 120);
-  const appearance = cleanText(body.appearance_description, 500);
+  const heightDescription = cleanText(body.height_description, 100);\n  const appearance = cleanText(body.appearance_description, 500);
   const location = cleanText(body.location_label, 120);
   const preferredAppearance = cleanText(body.preferred_appearance_description, 300);
   const preferredLocation = cleanText(body.preferred_location_label, 120);
@@ -91,7 +92,7 @@ export async function PATCH(request: NextRequest) {
   const preferredMax = body.preferred_height_max_cm === null || body.preferred_height_max_cm === "" || body.preferred_height_max_cm === undefined ? null : Number(body.preferred_height_max_cm);
   const validHeight = (value: number | null) => value === null || (Number.isInteger(value) && value >= 100 && value <= 250);
 
-  if ([displayName, aboutMe, genderIdentity, relationshipIntent, appearance, location, preferredAppearance, preferredLocation].some((value) => value === null) ||
+  if ([displayName, aboutMe, genderIdentity, relationshipIntent, heightDescription, appearance, location, preferredAppearance, preferredLocation].some((value) => value === null) ||
       !seekingGenderIdentities || !validHeight(height) || !validHeight(preferredMin) || !validHeight(preferredMax) ||
       (preferredMin !== null && preferredMax !== null && preferredMin > preferredMax)) {
     return NextResponse.json({ error: "Some relationship profile fields are invalid. Check the text lengths, lists and height ranges." }, { status: 400 });
@@ -137,13 +138,13 @@ export async function POST(request: NextRequest) {
   if (!isRecord(body)) return NextResponse.json({ error: "A relationship search is required." }, { status: 400 });
 
   const genderIdentity = cleanText(body.genderIdentity ?? "", 100);
-  const appearance = cleanText(body.appearance ?? "", 200);
+  const heightDescription = cleanText(body.heightDescription ?? "", 100);\n  const appearance = cleanText(body.appearance ?? "", 200);
   const relationshipIntent = cleanText(body.relationshipIntent ?? "", 120);
   const location = cleanText(body.location ?? "", 120);
   const minHeight = body.minHeightCm === undefined || body.minHeightCm === null ? null : Number(body.minHeightCm);
-  if ([genderIdentity, appearance, relationshipIntent, location].some((value) => value === null) ||
+  if ([genderIdentity, heightDescription, appearance, relationshipIntent, location].some((value) => value === null) ||
       (minHeight !== null && (!Number.isInteger(minHeight) || minHeight < 100 || minHeight > 250)) ||
-      (![genderIdentity, appearance, relationshipIntent, location].some((value) => Boolean(value)) && minHeight === null)) {
+      (![genderIdentity, heightDescription, appearance, relationshipIntent, location].some((value) => Boolean(value)) && minHeight === null)) {
     return NextResponse.json({ error: "Provide at least one valid relationship preference." }, { status: 400 });
   }
 
@@ -161,7 +162,7 @@ export async function POST(request: NextRequest) {
 
   const criteria = [
     ...(genderIdentity ? [{ key: "gender", weight: 1 }] : []),
-    ...(minHeight !== null ? [{ key: "height", weight: 1 }] : []),
+    ...(heightDescription ? [{ key: "heightDescription", weight: 1 }] : []),\n    ...(minHeight !== null ? [{ key: "height", weight: 1 }] : []),
     ...(appearance ? [{ key: "appearance", weight: 1 }] : []),
     ...(relationshipIntent ? [{ key: "intent", weight: 1 }] : []),
     ...(location ? [{ key: "location", weight: 1 }] : []),
@@ -178,7 +179,7 @@ export async function POST(request: NextRequest) {
       else conflicts.push(label + " does not match the requested preference");
     };
     if (genderIdentity) evaluate("Gender identity", candidate.gender_identity, genderIdentity);
-    if (minHeight !== null) {
+    if (heightDescription) evaluate("Height description", candidate.height_description, heightDescription);\n    if (minHeight !== null) {
       if (candidate.height_cm === null || candidate.height_cm === undefined) unknown.push("Height not provided");
       else if (candidate.height_cm >= minHeight) matched.push("Height");
       else conflicts.push("Height is below the requested minimum");
@@ -213,14 +214,14 @@ export async function POST(request: NextRequest) {
     searchType: "relationship_discovery",
     searchedOptedInProfiles: candidates?.length ?? 0,
     matchingProfiles: matches.length,
-    criteria: { genderIdentity, minHeightCm: minHeight, appearance, relationshipIntent, location },
+    criteria: { genderIdentity, heightDescription, minHeightCm: minHeight, appearance, relationshipIntent, location },
     results: top.map(({ candidate, score, matched, unknown }) => {
       const publicProfile = publicByPerson.get(candidate.person_id);
       return {
         displayName: candidate.display_name,
         aboutMe: candidate.about_me,
         genderIdentity: candidate.gender_identity,
-        heightCm: candidate.height_cm,
+        heightCm: candidate.height_cm,\n        heightDescription: candidate.height_description,
         appearanceDescription: candidate.appearance_description,
         relationshipIntent: candidate.relationship_intent,
         location: candidate.location_label,
