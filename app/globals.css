@@ -17,7 +17,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: Ari
 button, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outline-offset: 2px; }
-.app-shell { min-height: 100vh; display: flex; background: var(--surface); }
+.app-shell { min-height: 100vh; min-height: 100dvh; display: flex; background: var(--surface); }
 .sidebar { width: 252px; flex: 0 0 252px; border-right: 1px solid var(--line); background: #fbfbf9; display: flex; flex-direction: column; padding: 22px 15px 14px; z-index: 30; }
 .brand-row { display: flex; align-items: center; gap: 10px; padding: 0 8px 27px; }
 .brand-mark { width: 29px; height: 29px; border-radius: 9px; background: var(--accent); color: white; display: grid; place-items: center; }
@@ -46,7 +46,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .profile-copy strong { font-size: 11px; font-weight: 650; }
 .profile-copy span { color: #92978f; font-size: 10px; }
 .profile-chevron { margin-left: auto; color: #999e96; }
-.main-panel { min-width: 0; flex: 1; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
+.main-panel { min-width: 0; flex: 1; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
 .topbar { position: sticky; top: 0; z-index: 20; flex: 0 0 63px; height: 63px; border-bottom: 1px solid #f0f0ed; background: rgba(255, 255, 255, .97); display: flex; align-items: center; justify-content: space-between; padding: 0 35px; }
 .topbar-left, .topbar-actions { display: flex; align-items: center; gap: 13px; }
 .breadcrumb { font-size: 11px; color: #a0a49d; letter-spacing: .1px; }
@@ -73,7 +73,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .suggestion-arrow { position: absolute; top: 14px; right: 11px; color: #b2b8af; }
 .privacy-note { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 25px; color: #969b93; font-size: 10px; }
 .privacy-note svg { color: #7c947e; }
-.composer-wrap { width: min(740px, calc(100% - 52px)); margin: 0 auto 16px; }
+.composer-wrap { width: min(740px, calc(100% - 52px)); margin: 0 auto 16px; padding-bottom: env(safe-area-inset-bottom); }
 .composer { border: 1px solid #e1e5df; border-radius: 13px; background: white; padding: 14px 14px 10px; box-shadow: 0 5px 24px rgba(32, 42, 31, .045); }
 .composer:focus-within { border-color: #bdcbbd; box-shadow: 0 5px 25px rgba(45, 70, 48, .07); }
 .composer textarea { display: block; resize: none; border: 0; outline: 0; width: 100%; min-height: 48px; color: #30352f; background: transparent; font-size: 13px; line-height: 1.6; }
@@ -266,7 +266,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .inbox-chat-header > div { min-width: 0; }
 .inbox-chat-header strong { font-size: 12px; }
 .inbox-chat-header p { margin: 4px 0 0; color: #879083; font-size: 10px; line-height: 1.5; }
-.inbox-message-list { min-height: 260px; max-height: min(55vh, 560px); overflow-y: auto; padding: 15px 2px; }
+.inbox-message-list { min-height: 160px; max-height: min(55vh, 55dvh, 560px); overflow-y: auto; padding: 15px 2px; }
 .inbox-message-row { display: flex; justify-content: flex-start; margin: 10px 0; }
 .inbox-message-row.mine { justify-content: flex-end; }
 .inbox-message-bubble { max-width: min(82%, 520px); padding: 11px 13px; border-radius: 11px; background: #f4f6f2; color: #465044; font-size: 12px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -280,8 +280,9 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
   .inbox-heading { align-items: flex-start; }
   .inbox-refresh { padding: 8px; }
   .inbox-request-card { padding: 13px; }
-  .inbox-composer { align-items: stretch; flex-direction: column; }
-  .inbox-composer .discovery-search { align-self: flex-end; }
+  .inbox-composer { align-items: flex-end; flex-direction: row; padding-bottom: env(safe-area-inset-bottom); }
+  .inbox-composer textarea { min-height: 44px; max-height: 120px; font-size: 14px; }
+  .inbox-composer .discovery-search { align-self: flex-end; min-height: 42px; white-space: nowrap; }
 }
 
 
@@ -381,20 +382,15 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .inbox-profile-link:hover { text-decoration: underline; }
 .inbox-person-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 
-
-/* AURACLE in-app keyboard */
-.keyboard-toggle { border: 1px solid #dfe7dc; border-radius: 7px; padding: 7px 9px; background: #f7faf6; color: #486448; font-size: 10px; font-weight: 600; cursor: pointer; }
-.auracle-keyboard { display: grid; gap: 7px; padding: 12px 8px 8px; margin-top: 8px; border: 1px solid #e4eae1; border-radius: 11px; background: #f0f4ee; user-select: none; -webkit-user-select: none; }
-.auracle-key-row { display: flex; justify-content: center; gap: clamp(3px, 1vw, 7px); }
-.auracle-key { min-width: 0; flex: 1 1 0; height: clamp(36px, 5.4vh, 46px); border: 1px solid #e0e6dd; border-radius: 7px; background: #fff; color: #354735; box-shadow: 0 1px 0 #d8dfd5; font-size: clamp(12px, 2.7vw, 15px); font-weight: 500; cursor: pointer; touch-action: manipulation; }
-.auracle-key:active { background: #e2ecdf; transform: translateY(1px); box-shadow: none; }
-.auracle-key-function { flex: 1.35 1 0; background: #e4ebe1; color: #486148; }
-.auracle-key-function.selected { background: #d4e4d0; }
-.auracle-key-space { flex: 5 1 0; font-size: 10px; color: #758171; }
-.auracle-key-enter { flex: 1.25 1 0; background: #dce9d8; color: #365b38; font-size: 18px; }
-@media (max-width: 640px) {
-  .auracle-keyboard { gap: 6px; padding: 9px 5px 6px; }
-  .auracle-key-row { gap: 3px; }
-  .auracle-key { height: 39px; border-radius: 6px; }
-  .composer-tools .composer-hint { display: none; }
+/* Native Android keyboard support: adapt chat composers to the resized visual viewport. */
+@media (max-width: 760px) {
+  .app-shell, .main-panel { min-height: 100dvh; }
+  .composer-wrap { width: calc(100% - 24px); margin-bottom: 8px; }
+  .composer { padding: 10px 11px max(9px, env(safe-area-inset-bottom)); }
+  .composer textarea { min-height: 42px; max-height: 28dvh; overflow-y: auto; font-size: 16px; }
+  .composer-bottom { gap: 8px; }
+  .composer-hint { display: none; }
+  .composer-submit { gap: 7px; }
+  .send-button { width: 36px; height: 36px; flex: 0 0 36px; }
+  .inbox-message-list { min-height: 120px; max-height: min(48dvh, 420px); }
 }
