@@ -149,6 +149,7 @@ export default function Home() {
   const [intelligenceFacts, setIntelligenceFacts] = useState<IntelligenceFact[]>([]);
   const [opportunityDrafts, setOpportunityDrafts] = useState<OpportunityDraft[]>([]);
   const [publicProfile, setPublicProfile] = useState<PublicProfileDraft>(emptyPublicProfile);
+  const [publishedProfileSnapshot, setPublishedProfileSnapshot] = useState<PublicProfileDraft>(emptyPublicProfile);
   const [profileLoading, setProfileLoading] = useState(false);
   const [intelligenceLoaded, setIntelligenceLoaded] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -249,6 +250,7 @@ export default function Home() {
       setIntelligenceFacts(Array.isArray(data.facts) ? data.facts : []);
       setOpportunityDrafts(Array.isArray(data.opportunities) ? data.opportunities : []);
       const savedProfile = { ...emptyPublicProfile, ...(data.profile ?? {}) };
+      setPublishedProfileSnapshot(savedProfile);
       if (savedProfile.private_draft?.profile) {
         setPublicProfile({ ...savedProfile, ...savedProfile.private_draft.profile, slug: savedProfile.slug, is_published: savedProfile.is_published, allow_matching: savedProfile.allow_matching, private_draft: savedProfile.private_draft });
         setEditingPrivateDraft(true);
@@ -297,6 +299,7 @@ export default function Home() {
       const data = await response.json() as { error?: string; profile?: PublicProfileDraft };
       if (!response.ok || !data.profile) throw new Error(data.error || "Unable to save your profile.");
       setPublicProfile({ ...emptyPublicProfile, ...data.profile });
+      setPublishedProfileSnapshot({ ...emptyPublicProfile, ...data.profile });
       setEditingPrivateDraft(false);
       setProfileSaved(true);
     } catch (error) {
