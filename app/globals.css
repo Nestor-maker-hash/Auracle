@@ -261,7 +261,11 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .inbox-thread-copy small { color: #7c8578; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-thread-copy > span { color: #969d92; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-thread-card time { color: #9ba198; font-size: 9px; white-space: nowrap; }
-.inbox-chat { width: 100%; max-width: 700px; margin: 0 auto; }
+.inbox-chat { width: 100%; max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; }
+.inbox-chat-header, .inbox-composer { flex: 0 0 auto; }
+.inbox-message-list { flex: 0 1 auto; min-height: 120px; }
+.inbox-composer { position: sticky; bottom: 0; z-index: 6; width: 100%; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -8px 18px rgba(30, 45, 30, .06); }
+.inbox-composer textarea { display: block; visibility: visible; opacity: 1; }
 .inbox-chat-header { display: flex; align-items: center; gap: 14px; padding: 0 0 15px; border-bottom: 1px solid var(--line); }
 .inbox-chat-header > div { min-width: 0; }
 .inbox-chat-header strong { font-size: 12px; }
