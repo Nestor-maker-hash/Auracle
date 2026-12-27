@@ -39,7 +39,8 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
 
-  const [factsResult, opportunitiesResult] = await Promise.all([
+  const admin = createAdminClient();
+  const [factsResult, opportunitiesResult, profileResult] = await Promise.all([
     supabase.from("person_fact_records")
       .select("id,fact_key,fact_value,source_type,source_conversation_id,source_message_id,epistemic_status,purpose,visibility,status,discoverable,observed_at,confirmed_at,expires_at,created_at,updated_at")
       .eq("person_id", personId)
@@ -50,15 +51,20 @@ export async function GET() {
       .eq("person_id", personId)
       .order("updated_at", { ascending: false })
       .limit(50),
+    admin.from("person_public_profiles")
+      .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at,profile_field_evidence")
+      .eq("person_id", personId)
+      .maybeSingle(),
   ]);
 
-  if (factsResult.error || opportunitiesResult.error) {
+  if (factsResult.error || opportunitiesResult.error || profileResult.error) {
     return NextResponse.json({ error: "Unable to load private intelligence." }, { status: 500 });
   }
 
   return NextResponse.json({
     facts: factsResult.data ?? [],
     opportunities: opportunitiesResult.data ?? [],
+    profile: profileResult.data ?? null,
   });
 }
 
