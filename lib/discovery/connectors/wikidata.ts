@@ -151,11 +151,14 @@ function mapPerson(
   searchedAt: string,
 ): DiscoveredPerson | null {
   const recordId = binding.person.value.split("/").pop() ?? "";
-  if (!/^Q\d+$/.test(recordId)) return null;
+  const displayName = binding.personLabel?.value?.trim();
+  const occupation = binding.occupationLabel?.value?.trim();
+  // A Wikidata item identifier is not a usable person match. Require a named
+  // human record and an explicit occupation label before exposing the result.
+  if (!/^Q\d+$/.test(recordId) || !displayName || /^Q\d+$/i.test(displayName) || !occupation) return null;
 
   const profileUrl = `https://www.wikidata.org/wiki/${recordId}`;
   const attribution = sourceAttribution(profileUrl, recordId, searchedAt);
-  const occupation = binding.occupationLabel?.value?.trim();
   const evidence: EvidenceItem[] = occupation ? [{
     id: `wikidata:${recordId}:occupation:${occupation.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
     kind: "public_document",
@@ -182,11 +185,11 @@ function mapPerson(
     id: `wikidata:${recordId}`,
     sourceIdentity: {
       externalId: recordId,
-      displayName: binding.personLabel?.value,
+      displayName,
       profileUrl,
     },
     identity: {
-      displayName: binding.personLabel?.value,
+      displayName,
       biography: binding.description?.value,
       identityConfidence: "low",
     },
