@@ -1,0 +1,2 @@
+create index if not exists opportunity_conversation_links_conversation_only_idx
+  on public.opportunity_conversation_links(conversation_id);

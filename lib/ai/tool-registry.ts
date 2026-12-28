@@ -58,8 +58,14 @@ export class AIToolRegistry {
 
     try {
       return await tool.execute(parsed, context);
-    } catch {
-      // Do not leak provider errors, SQL, private records, or secrets to the model.
+    } catch (cause) {
+      // Keep secrets and private records out of model output; retain diagnostics server-side.
+      console.error("[AURACLE_TOOL_EXECUTION_FAILURE]", {
+        tool: name,
+        conversationId: context.conversationId,
+        errorName: cause instanceof Error ? cause.name : "UnknownError",
+        errorMessage: cause instanceof Error ? cause.message : String(cause),
+      });
       return { status: "error", reasonCode: "TOOL_EXECUTION_FAILED" };
     }
   }
