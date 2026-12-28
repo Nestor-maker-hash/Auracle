@@ -26,10 +26,10 @@ export function scoreCandidateMatch(
   weeklyHours: number | null,
   locationMode: string,
 ): { score: number; reasons: string[]; unknowns: string[]; breakdown: MatchCriterion[] } {
-  const inferredRole = opportunitySummary.match(/(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\\s+(?:an?\\s+)?(.+?)(?:\\s+who\\s+| with\\s+|,|\\.|$)/i)?.[1]?.trim() ?? "";
+  const inferredRole = opportunitySummary.match(/(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\s+(?:an?\s+)?(.+?)(?:\s+who\s+| with\s+|,|\.|$)/i)?.[1]?.trim() ?? "";
   const roleCandidate = firstText(requirements, ["candidate_role", "required_role", "role", "occupation", "job_title", "profession", "target_role"]) || inferredRole;
   const role = /^(?:someone|somebody|a person|person|people|candidate|someone suitable)$/i.test(roleCandidate) ? "" : roleCandidate;
-  const inferredSkill = opportunitySummary.match(/\\bwho\\s+(?:knows?|has|is skilled in|can use)\\s+([a-z0-9+#. -]{2,40})/i)?.[1]?.trim().replace(/[.?!].*$/,"") ?? "";
+  const inferredSkill = opportunitySummary.match(/\bwho\s+(?:knows?|has|is skilled in|can use)\s+([a-z0-9+#. -]{2,40})/i)?.[1]?.trim().replace(/[.?!].*$/,"") ?? "";
   const rawSkills = requirements.candidate_skills ?? requirements.required_skills ?? requirements.skills_required ?? requirements.skills;
   const skillText = firstText(requirements, ["candidate_skills", "required_skills", "skills_required", "skills"]) || inferredSkill;
   const skills = Array.isArray(rawSkills)
@@ -60,8 +60,8 @@ export function scoreCandidateMatch(
         else if (contradicted.length === requested.length) { status = "conflict"; explanation = "The disclosed information explicitly conflicts with this requirement."; }
         else { status = "unknown"; explanation = "The requested skills are not established by the available profile evidence."; }
       } else if (criterion.kind === "hours") {
-        const hours = Number(criterion.need.match(/\\d+/)?.[0] ?? 0);
-        const match = candidate.match(/(\\d+)\\s*(?:hours|hrs|h)\\s*(?:per\\s*week|\\/\\s*week|weekly)?/);
+        const hours = Number(criterion.need.match(/\d+/)?.[0] ?? 0);
+        const match = candidate.match(/(\d+)\s*(?:hours|hrs|h)\s*(?:per\s*week|\/\s*week|weekly)?/);
         if (match && Number(match[1]) >= hours) { status = "match"; explanation = "Disclosed availability covers the requested weekly hours."; }
         else if (match) { status = "conflict"; explanation = "Disclosed weekly availability is below the requested hours."; }
       } else if (criterion.kind === "remote") {
