@@ -3,6 +3,7 @@ export type DiscoverySource =
   | "public_website"
   | "portfolio"
   | "github"
+  | "wikidata"
   | "public_directory"
   | "openai"
   | "anthropic";
