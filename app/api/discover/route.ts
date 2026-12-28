@@ -3,6 +3,8 @@ import { randomInt } from "node:crypto";
 import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scoreCandidateMatch } from "@/lib/matching/score-candidate";
+import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
+import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -123,6 +125,91 @@ export async function POST(request: NextRequest) {
       scored.push({ personId: candidateId, ...result });
     }
   }
+
+  // External discovery uses the same opportunity request and scoring engine,
+  // but remains separate from member records: external identities do not have
+  // Auracle person IDs and must not be written into member-only match tables.
+  const externalDiscovery = await searchApprovedSources(
+    {
+      naturalLanguageRequest: opportunity.summary,
+      requestedCapabilities: Object.entries(requirements)
+        .filter(([, value]) => typeof value === "string" || Array.isArray(value))
+        .flatMap(([key, value]) => {
+          const values = Array.isArray(value) ? value : [value];
+          return values
+            .filter((item): item is string => typeof item === "string")
+            .map((item) => item.trim())
+            .filter(Boolean)
+            .map((item) => `${key}: ${item}`);
+        })
+        .slice(0, 20),
+      location: typeof requirements.location === "string" ? requirements.location : undefined,
+      limit: 20,
+      includeSources: getRegisteredDiscoverySources(),
+    },
+    { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES },
+  );
+
+  const externalMatches = externalDiscovery.results.flatMap((sourceResult) =>
+    sourceResult.people
+      .filter((person) =>
+        person.permissions.sourceAccess === "allowed" &&
+        person.permissions.sourceTermsAllowDiscovery === "allowed" &&
+        person.permissions.processing === "allowed" &&
+        !person.permissions.removalRequested
+      )
+      .map((person) => {
+        const externalFacts = new Map<string, string>();
+        externalFacts.set(
+          "skills",
+          person.capabilities.map((capability) => capability.name).join(", "),
+        );
+        externalFacts.set("professional_summary", person.identity.biography ?? "");
+        externalFacts.set("role", person.identity.displayName ?? "");
+        externalFacts.set("location_preference", person.identity.location ?? "");
+        const match = scoreCandidateMatch(
+          requirements,
+          opportunity.summary,
+          externalFacts,
+          opportunity.weekly_hours,
+          opportunity.location_mode,
+        );
+        const permittedContacts = person.contacts
+          .filter((contact) =>
+            contact.publicListing === "allowed" &&
+            contact.contactPermission === "allowed"
+          )
+          .map((contact) => ({
+            channel: contact.channel,
+            value: contact.value,
+            sourceUrl: contact.source.sourceUrl,
+          }));
+
+        return {
+          id: person.id,
+          displayName: person.identity.displayName ?? person.sourceIdentity.displayName ?? "Public profile",
+          profileUrl: person.sourceIdentity.profileUrl,
+          source: person.attribution.source,
+          sourceUrl: person.attribution.sourceUrl,
+          lastCheckedAt: person.attribution.lastCheckedAt,
+          freshness: person.attribution.freshness,
+          identityConfidence: person.identity.identityConfidence,
+          score: match.score,
+          reasons: match.reasons,
+          unknowns: match.unknowns,
+          evidence: person.evidence.map((item) => ({
+            claim: item.claim,
+            kind: item.kind,
+            epistemicStatus: item.epistemicStatus,
+            sourceUrl: item.source.sourceUrl,
+            observedAt: item.observedAt,
+          })),
+          contacts: permittedContacts,
+          connectionAvailable: false,
+        };
+      })
+      .filter((person) => person.score > 0 && person.reasons.length > 0)
+  );
 
   const since = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString();
   const candidateIds = scored.map((item) => item.personId);
@@ -259,5 +346,14 @@ export async function POST(request: NextRequest) {
     searchedPeople: grouped.size,
     eligibleMatches: eligibleCount,
     priorContactSummary,
+    externalMatches,
+    externalDiscovery: {
+      searchedSources: externalDiscovery.results.map((item) => item.source),
+      skippedSources: externalDiscovery.skippedSources,
+      warnings: externalDiscovery.results.flatMap((item) => item.warnings),
+      note: APPROVED_EXTERNAL_DISCOVERY_SOURCES.length
+        ? "External profiles are shown separately and are not yet connected to Auracle member messaging."
+        : "External discovery connectors are registered, but no external source is approved yet. No external profiles were queried.",
+    },
   });
 }
