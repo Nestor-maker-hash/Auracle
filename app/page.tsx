@@ -182,7 +182,6 @@ export default function Home() {
   const [editingPrivateDraft, setEditingPrivateDraft] = useState(false);
   const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [intelligenceError, setIntelligenceError] = useState("");
-  const [discoveryResults, setDiscoveryResults] = useState<DiscoveryResult[]>([]);
   const [externalDiscoveryResults, setExternalDiscoveryResults] = useState<ExternalDiscoveryResult[]>([]);
   const [externalDiscoveryMeta, setExternalDiscoveryMeta] = useState<ExternalDiscoveryMeta | null>(null);
   const [discoveryOpportunityId, setDiscoveryOpportunityId] = useState("");
@@ -385,7 +384,6 @@ export default function Home() {
     if (!query || discoveryLoading) return;
     setDiscoveryLoading(true);
     setDiscoveryError("");
-    setDiscoveryResults([]);
     setExternalDiscoveryResults([]);
     setFreeDiscoveryResults([]);
     setExternalDiscoveryMeta(null);
