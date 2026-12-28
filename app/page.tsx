@@ -930,6 +930,30 @@ export default function Home() {
                         ))}
                       </div>
                     )}
+                    {message.role === "assistant" && message.externalMatches && message.externalMatches.length > 0 && (
+                      <div className="chat-discovery-actions">
+                        <div className="chat-discovery-heading">
+                          <strong>Found outside AURACLE</strong>
+                          <span>{message.externalMatches.length} public {message.externalMatches.length === 1 ? "record" : "records"}</span>
+                        </div>
+                        {message.externalMatches.map((match) => (
+                          <div className="chat-match-action-card" key={match.id}>
+                            <div className="chat-match-action-top">
+                              <strong>{match.displayName}</strong>
+                              <span>External · {match.identityConfidence} identity confidence</span>
+                            </div>
+                            {match.biography && <p>{match.biography}</p>}
+                            {match.location && <p>{match.location}</p>}
+                            {match.capabilities.length > 0 && <p>Recorded capabilities: {match.capabilities.slice(0, 6).join(" · ")}</p>}
+                            <p className="chat-match-unknowns">This is a public-source record, not an AURACLE member profile. Identity and current availability have not been independently confirmed.</p>
+                            <div className="chat-match-links">
+                              <a className="record-action" href={match.profileUrl} target="_blank" rel="noreferrer">Open public profile <ArrowUpRight size={14} /></a>
+                              <a className="record-action" href={match.sourceUrl} target="_blank" rel="noreferrer">View source <ArrowUpRight size={14} /></a>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {message.role === "assistant" && message.discoveryMatches && message.discoveryMatches.length > 0 && (
                       <div className="chat-discovery-actions">
                         <div className="chat-discovery-heading"><strong>Matches found</strong><span>{message.discoveryMatches.length} potential {message.discoveryMatches.length === 1 ? "match" : "matches"}</span></div>
