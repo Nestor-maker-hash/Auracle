@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
   const externalDiscovery = await searchApprovedSources(
     {
       naturalLanguageRequest: query || name,
-      requestedCapabilities: effectiveCriteria.map((criterion) => criterion.label).slice(0, 5),
+      requestedCapabilities: effectiveCriteria.flatMap((criterion) => criterion.terms).slice(0, 5),
       limit: 3,
       includeSources: getRegisteredDiscoverySources(),
     },
