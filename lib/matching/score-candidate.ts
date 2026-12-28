@@ -1,3 +1,4 @@
+import { matchesRole, matchesSkill } from "./terms";
 export type MatchCriterion = { key: string; label: string; weight: number; status: "match" | "unknown" | "conflict"; explanation: string };
 
 function valueText(value: unknown): string {
@@ -51,9 +52,9 @@ export function scoreCandidateMatch(
     let explanation = "No suitable evidence has been disclosed yet.";
     if (candidate) {
       if (criterion.kind === "skills") {
-        const requested = criterion.need.split(",").map((s) => s.trim().toLowerCase());
-        const matched = requested.filter((skill) => candidate.includes(skill));
-        const contradicted = requested.filter((skill) => candidate.includes("not " + skill) || candidate.includes("no " + skill));
+        const requested = criterion.need.split(",").map((s) => s.trim()).filter(Boolean);
+        const matched = requested.filter((skill) => matchesSkill(candidate, skill));
+        const contradicted = requested.filter((skill) => candidate.includes("not " + skill.toLowerCase()) || candidate.includes("no " + skill.toLowerCase()));
         if (matched.length === requested.length) { status = "match"; explanation = "All requested skills are disclosed."; }
         else if (matched.length) { status = "match"; explanation = "Some requested skills are disclosed; others remain unestablished."; }
         else if (contradicted.length === requested.length) { status = "conflict"; explanation = "The disclosed information explicitly conflicts with this requirement."; }
@@ -67,9 +68,14 @@ export function scoreCandidateMatch(
         if (hasAny(candidate, ["remote","anywhere","worldwide","work from home","distributed"])) { status = "match"; explanation = "Remote work is explicitly supported."; }
         else if (hasAny(candidate, ["on-site only","onsite only","office only"])) { status = "conflict"; explanation = "The disclosed preference is on-site only."; }
       } else {
-        const requestedTokens = criterion.need.toLowerCase().split(/[^a-z0-9+#]+/).filter((token) => token.length > 2);
-        const overlap = requestedTokens.some((token) => candidate.includes(token));
-        if (overlap) { status = "match"; explanation = "Profile evidence overlaps with the requested role or criterion."; }
+        const isRole = criterion.key === "role";
+        const overlap = isRole ? matchesRole(candidate, criterion.need) : matchesSkill(candidate, criterion.need);
+        if (overlap) {
+          status = "match";
+          explanation = isRole
+            ? "The disclosed role matches the requested role or a conservative role equivalent."
+            : "The complete requested capability is disclosed in the available profile evidence.";
+        }
         else if (hasAny(candidate, ["not "+criterion.need.toLowerCase(),"no "+criterion.need.toLowerCase()])) { status = "conflict"; explanation = "The disclosed information explicitly conflicts with this requirement."; }
       }
     }
