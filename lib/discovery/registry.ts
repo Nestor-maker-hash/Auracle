@@ -5,6 +5,7 @@ import type {
   DiscoverySource,
 } from "./contracts/person";
 import { githubConnector } from "./connectors/github";
+import { wikidataConnector } from "./connectors/wikidata";
 
 export interface DiscoverySourcePolicy {
   /**
@@ -45,6 +46,7 @@ function register(connector: DiscoveryConnector): void {
 }
 
 register(githubConnector);
+register(wikidataConnector);
 
 export function getDiscoveryConnector(
   source: DiscoverySource,
