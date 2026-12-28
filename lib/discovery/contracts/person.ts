@@ -4,6 +4,7 @@ export type DiscoverySource =
   | "portfolio"
   | "github"
   | "wikidata"
+  | "web_search"
   | "public_directory"
   | "openai"
   | "anthropic";
