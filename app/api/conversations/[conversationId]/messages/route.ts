@@ -435,7 +435,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
             query: searchQueryWithoutName(immediateMemberSearchQuery),
           }, toolContext, async () => false);
           const data = toolResult.data && typeof toolResult.data === "object"
-            ? toolResult.data as { results?: unknown[]; searchedPublishedProfiles?: number }
+            ? toolResult.data as { results?: unknown[]; searchedPublishedProfiles?: number; matchingPublishedProfiles?: number }
             : null;
           const count = Array.isArray(data?.results) ? data.results.length : 0;
           const messageText = toolResult.status === "success"
