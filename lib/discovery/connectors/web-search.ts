@@ -74,6 +74,50 @@ function attribution(url: string, searchedAt: string): SourceAttribution {
   };
 }
 
+const EDITORIAL_TERMS = /\b(?:blog|article|guide|tips|how to|what is|why |best |top |examples?|templates?|checklist|career advice|resume|website builder|portfolio tips|services? page|directory|job board|course|tutorial|review)\b/i;
+
+function isLikelyPersonProfile(
+  url: string,
+  title: string,
+  excerpt: string,
+  capabilities: string[],
+): boolean {
+  const parsed = new URL(url);
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+  const path = parsed.pathname.toLowerCase();
+  const text = title + " " + excerpt;
+
+  // Editorial and instructional pages are never people, even when they repeat
+  // the requested profession many times.
+  if (EDITORIAL_TERMS.test(title) || /\/(?:blog|articles?|guides?|news|resources?|topics?)\//i.test(path)) {
+    return false;
+  }
+
+  // A profile-specific URL is a strong page-type signal, but the page must
+  // still mention the requested role/capability.
+  const profileUrl =
+    (host === "linkedin.com" && /^\/in\//.test(path)) ||
+    (host === "about.me" && path.length > 1) ||
+    (host === "wellfound.com" && /^\/(?:u|people)\//.test(path)) ||
+    (host === "crunchbase.com" && /^\/person\//.test(path));
+  const roleTerms = capabilities.flatMap((capability) =>
+    capability.toLowerCase().split(/[^a-z0-9+#]+/).filter((word) => word.length > 2)
+  );
+  const normalizedText = text.toLowerCase();
+  const mentionsRole = roleTerms.length > 0 && roleTerms.some((term) => normalizedText.includes(term));
+  if (profileUrl) return mentionsRole;
+
+  // Personal websites need a plausible human-name title and first-person
+  // evidence that the page describes that person's own work.
+  const words = title.trim().split(/\s+/);
+  const genericTitle = /\b(?:engineer|developer|plumber|software|web|portfolio|company|agency|platform|project|site|website|solutions|technology)\b/i;
+  const nameLikeTitle = words.length >= 2 && words.length <= 4 &&
+    !genericTitle.test(title) &&
+    words.every((word) => /^[A-Z][a-z.'-]+$/.test(word));
+  const firstPersonOrOwnership = /\b(?:i am|i'm|my experience|my work|my projects|worked as|years of experience|contact me|about me)\b/i.test(excerpt);
+  return nameLikeTitle && mentionsRole && firstPersonOrOwnership;
+}
+
 function mapResult(
   item: NonNullable<TavilySearchResponse["results"]>[number],
   index: number,
@@ -84,12 +128,14 @@ function mapResult(
   const title = item.title?.trim().slice(0, 180);
   if (!url || !title || !item.content?.trim()) return null;
 
-  const source = attribution(url, searchedAt);
   const excerpt = item.content.trim().replace(/\s+/g, " ").slice(0, 700);
+  if (!isLikelyPersonProfile(url, title, excerpt, capabilities)) return null;
+
+  const source = attribution(url, searchedAt);
   const evidence: EvidenceItem[] = [{
     id: `web-search:${Buffer.from(url).toString("base64url").slice(0, 48)}:${index}`,
     kind: "public_profile",
-    claim: `A public web search result associates this page with the requested capability. Search excerpt: ${excerpt}`,
+    claim: `A likely individual profile page mentions the requested capability. This is a search-index observation, not independent verification. Excerpt: ${excerpt}`,
     source,
     observedAt: searchedAt,
     epistemicStatus: "claimed",
@@ -194,7 +240,7 @@ export const webSearchConnector: DiscoveryConnector = {
         searchedAt,
         hasMore: false,
         warnings: [
-          "These are possible people or professional pages found by a public search index, not verified identities. The publisher's terms and the person's consent are unknown. Review each source before relying on it; no contact details are extracted.",
+          "Only likely individual profile pages are returned. Articles, guides, generic portfolio pages and other editorial results are excluded. Identity, capability, availability, publisher terms and subject consent remain unverified; no contact details are extracted.",
         ],
       };
     } catch (error) {
