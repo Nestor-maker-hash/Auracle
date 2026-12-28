@@ -1,3 +1,4 @@
+import { canonicalizeProfileUrl, isLikelyPersonProfile } from "../profile-classifier";
 import type {
   ConnectorResult,
   DiscoveredPerson,
@@ -74,50 +75,6 @@ function attribution(url: string, searchedAt: string): SourceAttribution {
   };
 }
 
-const EDITORIAL_TERMS = /\b(?:blog|article|guide|tips|how to|what is|why |best |top |examples?|templates?|checklist|career advice|resume|website builder|portfolio tips|services? page|directory|job board|course|tutorial|review)\b/i;
-
-function isLikelyPersonProfile(
-  url: string,
-  title: string,
-  excerpt: string,
-  capabilities: string[],
-): boolean {
-  const parsed = new URL(url);
-  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-  const path = parsed.pathname.toLowerCase();
-  const text = title + " " + excerpt;
-
-  // Editorial and instructional pages are never people, even when they repeat
-  // the requested profession many times.
-  if (EDITORIAL_TERMS.test(title) || /\/(?:blog|articles?|guides?|news|resources?|topics?)\//i.test(path)) {
-    return false;
-  }
-
-  // A profile-specific URL is a strong page-type signal, but the page must
-  // still mention the requested role/capability.
-  const profileUrl =
-    (host === "linkedin.com" && /^\/in\//.test(path)) ||
-    (host === "about.me" && path.length > 1) ||
-    (host === "wellfound.com" && /^\/(?:u|people)\//.test(path)) ||
-    (host === "crunchbase.com" && /^\/person\//.test(path));
-  const roleTerms = capabilities.flatMap((capability) =>
-    capability.toLowerCase().split(/[^a-z0-9+#]+/).filter((word) => word.length > 2)
-  );
-  const normalizedText = text.toLowerCase();
-  const mentionsRole = roleTerms.length > 0 && roleTerms.some((term) => normalizedText.includes(term));
-  if (profileUrl) return mentionsRole;
-
-  // Personal websites need a plausible human-name title and first-person
-  // evidence that the page describes that person's own work.
-  const words = title.trim().split(/\s+/);
-  const genericTitle = /\b(?:engineer|developer|plumber|software|web|portfolio|company|agency|platform|project|site|website|solutions|technology)\b/i;
-  const nameLikeTitle = words.length >= 2 && words.length <= 4 &&
-    !genericTitle.test(title) &&
-    words.every((word) => /^[A-Z][a-z.'-]+$/.test(word));
-  const firstPersonOrOwnership = /\b(?:i am|i'm|my experience|my work|my projects|worked as|years of experience|contact me|about me)\b/i.test(excerpt);
-  return nameLikeTitle && mentionsRole && firstPersonOrOwnership;
-}
-
 function mapResult(
   item: NonNullable<TavilySearchResponse["results"]>[number],
   index: number,
@@ -142,7 +99,7 @@ function mapResult(
   }];
 
   return {
-    id: `web-search:${url}`,
+    id: `web-search:${canonicalizeProfileUrl(url) ?? url}`,
     sourceIdentity: {
       externalId: url,
       displayName: title,
