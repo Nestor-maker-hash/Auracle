@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
       ? tieBreak(a.profile.person_id).localeCompare(tieBreak(b.profile.person_id))
       : String(a.profile.display_name ?? "").localeCompare(String(b.profile.display_name ?? "")))
   );
-  const results = ranked.slice(0, 3).map(({ profile, score, matchedCriteria, unknowns, conflicts }) => ({
+  const results = ranked.map(({ profile, score, matchedCriteria, unknowns, conflicts }) => ({
     displayName: profile.display_name,
     headline: profile.headline,
     bio: profile.bio,
@@ -185,8 +185,8 @@ export async function POST(request: NextRequest) {
     {
       naturalLanguageRequest: query || name,
       requestedCapabilities: effectiveCriteria.flatMap((criterion) => criterion.terms).slice(0, 5),
-      limit: 3,
-      includeSources: results.length < 3 ? getRegisteredDiscoverySources() : [],
+      limit: 20,
+      includeSources: getRegisteredDiscoverySources(),
     },
     { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES },
   );
@@ -228,7 +228,7 @@ export async function POST(request: NextRequest) {
         connectionAvailable: false,
         label: sourceResult.source === "web_search" ? "Unverified public-web lead" : "External public source",
       }))
-  ).slice(0, Math.max(0, 3 - results.length));
+  );
 
   return NextResponse.json({
     results,
