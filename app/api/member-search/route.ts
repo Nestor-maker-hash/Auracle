@@ -4,6 +4,7 @@ import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
 import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
+import { matchesRole, matchesSkill } from "@/lib/matching/terms";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -130,15 +131,12 @@ export async function POST(request: NextRequest) {
 
       for (const criterion of effectiveCriteria) {
         totalWeight += criterion.weight;
-        const exactMatch = criterion.terms.some((term) => hasTerm(text, term));
-        const profileTokens = new Set(text.split(/\s+/).filter(Boolean));
-        const bestTokenCoverage = Math.max(0, ...criterion.terms.map((term) => {
-          const tokens = [...new Set(normalize(term).split(/\s+/).filter((token) => token.length > 1))];
-          return tokens.length ? tokens.filter((token) => profileTokens.has(token)).length / tokens.length : 0;
-        }));
-        // Exact phrase or a meaningful partial overlap can establish relevance.
-        // Partial evidence contributes proportionally; it is not treated as full proof.
-        const criterionCoverage = exactMatch ? 1 : bestTokenCoverage >= 0.5 ? bestTokenCoverage : 0;
+        const isRoleCriterion = /\b(role|occupation|profession|job title)\b/i.test(criterion.label);
+        // Use the same conservative role aliases and complete-phrase skill
+        // matching as opportunity discovery. Shared keywords alone are not proof.
+        const criterionCoverage = criterion.terms.some((term) =>
+          isRoleCriterion ? matchesRole(text, term) : matchesSkill(text, term)
+        ) ? 1 : 0;
         if (criterionCoverage > 0) {
           matchedCriteria.push(criterion.label);
           matchedWeight += criterion.weight * criterionCoverage;
