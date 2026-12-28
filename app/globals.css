@@ -209,6 +209,13 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .discovery-heading > p:last-child { max-width: 560px; color: #7b8478; font-size: 12px; line-height: 1.7; }
 .discovery-label, .message-request-editor label { display: block; margin: 0 0 7px; color: #596454; font-size: 11px; font-weight: 600; }
 .discovery-select { display: block; width: 100%; max-width: 620px; min-height: 42px; border: 1px solid #dfe6dc; border-radius: 8px; background: #fff; color: #384438; padding: 0 12px; font-size: 12px; }
+.discovery-query-form { display: flex; align-items: stretch; gap: 10px; max-width: 620px; }
+.discovery-query-form .discovery-select { flex: 1; min-width: 0; }
+.discovery-query-form .discovery-search { flex: 0 0 auto; margin-top: 0; }
+.discovery-saved-opportunities { margin-top: 12px; max-width: 620px; color: #687365; font-size: 11px; }
+.discovery-saved-opportunities summary { cursor: pointer; margin-bottom: 8px; }
+.discovery-saved-opportunities .discovery-select { margin-top: 8px; }
+@media (max-width: 520px) { .discovery-query-form { flex-direction: column; } .discovery-query-form .discovery-search { width: 100%; } }
 .discovery-note, .match-unknowns { color: #828a7e; font-size: 11px; line-height: 1.6; }
 .discovery-search { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cbdcc8; border-radius: 7px; padding: 10px 14px; margin-top: 13px; background: #f3f8f1; color: #315a35; font-size: 11px; font-weight: 600; cursor: pointer; }
 .discovery-search:disabled { opacity: .45; cursor: not-allowed; }
