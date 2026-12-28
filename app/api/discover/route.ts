@@ -165,7 +165,7 @@ export async function POST(request: NextRequest) {
           person.capabilities.map((capability) => capability.name).join(", "),
         );
         externalFacts.set("professional_summary", person.identity.biography ?? "");
-        externalFacts.set("role", person.identity.displayName ?? "");
+        externalFacts.set("role", person.capabilities.map((capability) => capability.name).join(", "));
         externalFacts.set("location_preference", person.identity.location ?? "");
         const match = scoreCandidateMatch(
           requirements,
