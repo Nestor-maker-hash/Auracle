@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string; action_payload?: { discoveryMatches?: ConversationDiscoveryMatch[]; publicProfileMatches?: ConversationPublicProfileMatch[]; profileAction?: ConversationProfileAction | null } | null };
+type StoredMessage = { id: string; role: "assistant" | "user"; content: string; created_at: string; action_payload?: { discoveryMatches?: ConversationDiscoveryMatch[]; publicProfileMatches?: ConversationPublicProfileMatch[]; externalMatches?: ConversationExternalMatch[]; profileAction?: ConversationProfileAction | null } | null };
 type StoredConversation = { id: string; title: string; created_at: string; updated_at: string };
 export type ConversationDiscoveryMatch = {
   id: string;
@@ -29,6 +29,23 @@ export type ConversationPublicProfileMatch = {
   unknowns: string[];
   conflicts: string[];
 };
+export type ConversationExternalMatch = {
+  id: string;
+  displayName: string;
+  profileUrl: string;
+  source: string;
+  sourceUrl: string;
+  lastCheckedAt: string;
+  freshness: string;
+  identityConfidence: string;
+  capabilities: string[];
+  biography: string | null;
+  location: string | null;
+  evidence: Array<{ claim: string; kind: string; epistemicStatus: string; sourceUrl: string; observedAt: string }>;
+  contacts: Array<{ channel: string; value: string; sourceUrl: string }>;
+  connectionAvailable: boolean;
+  label: string;
+};
 export type ConversationProfileAction = { status: "saved_private_draft" | "preview_only"; message: string };
 export type ConversationMessage = {
   id: string;
@@ -37,6 +54,7 @@ export type ConversationMessage = {
   createdAt: number;
   discoveryMatches?: ConversationDiscoveryMatch[];
   publicProfileMatches?: ConversationPublicProfileMatch[];
+  externalMatches?: ConversationExternalMatch[];
   profileAction?: ConversationProfileAction;
   deliveryStatus?: "sending" | "failed";
 };
@@ -54,6 +72,7 @@ function toMessage(row: StoredMessage): ConversationMessage {
     createdAt: new Date(row.created_at).getTime(),
     discoveryMatches: row.action_payload?.discoveryMatches ?? undefined,
     publicProfileMatches: row.action_payload?.publicProfileMatches ?? undefined,
+    externalMatches: row.action_payload?.externalMatches ?? undefined,
     profileAction: row.action_payload?.profileAction ?? undefined,
   };
 }
@@ -225,6 +244,7 @@ export function usePersistentConversations() {
             action_payload: {
               discoveryMatches: payload.discoveryMatches ?? [],
               publicProfileMatches: payload.assistantMessage.action_payload?.publicProfileMatches ?? payload.publicProfileMatches ?? [],
+              externalMatches: payload.assistantMessage.action_payload?.externalMatches ?? [],
               profileAction: payload.profileAction ?? payload.assistantMessage.action_payload?.profileAction ?? null,
             },
           })
