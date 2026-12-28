@@ -47,8 +47,8 @@ function register(connector: DiscoveryConnector): void {
 }
 
 register(githubConnector);
-register(wikidataConnector);
 register(webSearchConnector);
+register(wikidataConnector);
 
 export function getDiscoveryConnector(
   source: DiscoverySource,
