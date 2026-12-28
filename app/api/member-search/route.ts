@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
       ? tieBreak(a.profile.person_id).localeCompare(tieBreak(b.profile.person_id))
       : String(a.profile.display_name ?? "").localeCompare(String(b.profile.display_name ?? "")))
   );
-  const results = ranked.slice(0, 20).map(({ profile, score, matchedCriteria, unknowns, conflicts }) => ({
+  const results = ranked.slice(0, 3).map(({ profile, score, matchedCriteria, unknowns, conflicts }) => ({
     displayName: profile.display_name,
     headline: profile.headline,
     bio: profile.bio,
@@ -227,7 +227,7 @@ export async function POST(request: NextRequest) {
         connectionAvailable: false,
         label: "External public source",
       }))
-  ).slice(0, 3);
+  ).slice(0, Math.max(0, 3 - results.length));
 
   return NextResponse.json({
     results,
