@@ -264,12 +264,15 @@ export const wikidataConnector: DiscoveryConnector = {
 
       const peopleResponse = await searchPeople(
         occupations.map((item) => item.id),
-        query.limit ?? 10,
+        Math.min(20, Math.max(10, (query.limit ?? 3) * 5)),
         agent,
       );
-      const people = (peopleResponse.results?.bindings ?? [])
-        .map((binding) => mapPerson(binding, searchedAt))
-        .filter((person): person is DiscoveredPerson => person !== null);
+      const uniquePeople = new Map<string, DiscoveredPerson>();
+      for (const binding of peopleResponse.results?.bindings ?? []) {
+        const person = mapPerson(binding, searchedAt);
+        if (person && !uniquePeople.has(person.id)) uniquePeople.set(person.id, person);
+      }
+      const people = [...uniquePeople.values()].slice(0, query.limit ?? 3);
 
       return {
         source: "wikidata",
