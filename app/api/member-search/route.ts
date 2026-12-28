@@ -40,10 +40,6 @@ function profileText(profile: PublicProfileSearchRow) {
     profile.portfolio_url, profile.website_url,
   ].filter(Boolean).join(" "));
 }
-function hasTerm(text: string, term: string) {
-  const needle = normalize(term);
-  return Boolean(needle) && (" " + text + " ").includes(" " + needle + " ");
-}
 function explicitlyUnavailable(text: string, terms: string[]) {
   return terms.some((term) => {
     const needle = normalize(term);
