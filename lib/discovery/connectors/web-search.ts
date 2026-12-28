@@ -21,15 +21,24 @@ type TavilySearchResponse = {
 function searchPhrase(query: DiscoveryQuery): string {
   // Send only the requested capability terms. Do not forward the full chat,
   // names, contact details, compensation, or other personal context.
+  const stopWords = new Set([
+    "a", "an", "the", "i", "me", "my", "need", "want", "looking", "for",
+    "find", "get", "someone", "somebody", "who", "that", "can", "could",
+    "please", "to", "of", "in", "on", "with", "and", "or", "is", "are",
+    "hire", "seeking", "person", "people", "professional", "profile",
+  ]);
   const raw = (query.requestedCapabilities ?? [])
-    .slice(0, 4)
     .join(" ")
     .replace(/\b(?:email|phone|address|salary|compensation|password|medical|health)\b/gi, " ")
     .replace(/https?:\/\/\S+/gi, " ")
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, " ")
     .replace(/\+?\d[\d\s().-]{7,}\d/g, " ")
     .replace(/[^a-z0-9+#. -]/gi, " ")
-    .replace(/\s+/g, " ")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((term) => term.length > 2 && !stopWords.has(term))
+    .slice(0, 6)
+    .join(" ")
     .trim()
     .slice(0, 120);
 
