@@ -129,22 +129,28 @@ export async function POST(request: NextRequest) {
   // External discovery uses the same opportunity request and scoring engine,
   // but remains separate from member records: external identities do not have
   // Auracle person IDs and must not be written into member-only match tables.
+  // External occupation search must receive a concise role, not the entire
+  // opportunity requirements blob (skills, hours and work mode confuse
+  // Wikidata's occupation lookup).
+  const roleFromRequirements = [
+    "candidate_role", "required_role", "role", "occupation",
+    "job_title", "profession", "target_role",
+  ].map((key) => requirements[key])
+    .find((value): value is string => typeof value === "string" && Boolean(value.trim()));
+  const roleFromSummary = opportunity.summary.match(
+    /(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\\s+(?:a|an)\\s+(.+?)(?=\\s+(?:who|with|to|for)\\b|[,.;]|$)/i,
+  )?.[1]?.trim();
+  const externalRole = (roleFromRequirements ?? roleFromSummary ?? "")
+    .replace(/^(?:beginner|entry[- ]level|junior|senior|experienced)\\s+/i, "")
+    .replace(/\\s+(?:part[- ]time|full[- ]time|remote|worldwide).*$/i, "")
+    .trim();
+
   const externalDiscovery = await searchApprovedSources(
     {
       naturalLanguageRequest: opportunity.summary,
-      requestedCapabilities: Object.entries(requirements)
-        .filter(([, value]) => typeof value === "string" || Array.isArray(value))
-        .flatMap(([key, value]) => {
-          const values = Array.isArray(value) ? value : [value];
-          return values
-            .filter((item): item is string => typeof item === "string")
-            .map((item) => item.trim())
-            .filter(Boolean)
-            .map((item) => `${key}: ${item}`);
-        })
-        .slice(0, 20),
+      requestedCapabilities: externalRole ? [externalRole] : [],
       location: typeof requirements.location === "string" ? requirements.location : undefined,
-      limit: 20,
+      limit: 3,
       includeSources: getRegisteredDiscoverySources(),
     },
     { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES },
@@ -276,7 +282,7 @@ export async function POST(request: NextRequest) {
     start = end;
   }
   const eligibleCount = ranked.length;
-  ranked.splice(20);
+  // Return a small, useful shortlist rather than overwhelming the requester.\n  ranked.splice(3);
 
   const { data: run, error: runError } = await admin.from("opportunity_match_runs")
     .insert({
