@@ -39,6 +39,9 @@ jobs:
       - name: TypeScript
         run: npm run typecheck
 
+      - name: Discovery tests
+        run: npm test
+
       - name: ESLint
         run: npm run lint
 
