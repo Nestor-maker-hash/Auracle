@@ -86,17 +86,6 @@ function disclosureEntries(payload: OpportunityDisclosure) {
   );
 }
 
-type DiscoveryResult = {
-  id: string;
-  label: string;
-  score: number;
-  fairnessAdjustment: number;
-  adjustedScore: number;
-  reasons: string[];
-  unknowns: string[];
-  contactStatus?: "not_contacted" | "pending" | "accepted" | "declined" | string;
-};
-
 type ExternalDiscoveryResult = {
   id: string;
   displayName: string;
