@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createHash } from "node:crypto";
 import { getAuthenticatedPerson } from "@/lib/supabase/authenticated-person";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
+import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -177,8 +179,64 @@ export async function POST(request: NextRequest) {
     conflicts,
   }));
 
+  // Search AURACLE members first, then expand to approved public sources.
+  // External records remain separately attributed and never become member accounts.
+  const externalDiscovery = await searchApprovedSources(
+    {
+      naturalLanguageRequest: query || name,
+      requestedCapabilities: effectiveCriteria.map((criterion) => criterion.label).slice(0, 5),
+      limit: 3,
+      includeSources: getRegisteredDiscoverySources(),
+    },
+    { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES },
+  );
+  const externalMatches = externalDiscovery.results.flatMap((sourceResult) =>
+    sourceResult.people
+      .filter((person) =>
+        person.permissions.sourceAccess === "allowed" &&
+        person.permissions.sourceTermsAllowDiscovery === "allowed" &&
+        person.permissions.processing === "allowed" &&
+        !person.permissions.removalRequested
+      )
+      .map((person) => ({
+        id: person.id,
+        displayName: person.identity.displayName ?? person.sourceIdentity.displayName ?? "Public profile",
+        profileUrl: person.sourceIdentity.profileUrl,
+        source: person.attribution.source,
+        sourceUrl: person.attribution.sourceUrl,
+        lastCheckedAt: person.attribution.lastCheckedAt,
+        freshness: person.attribution.freshness,
+        identityConfidence: person.identity.identityConfidence,
+        capabilities: person.capabilities.map((capability) => capability.name),
+        biography: person.identity.biography ?? null,
+        location: person.identity.location ?? null,
+        evidence: person.evidence.map((item) => ({
+          claim: item.claim,
+          kind: item.kind,
+          epistemicStatus: item.epistemicStatus,
+          sourceUrl: item.source.sourceUrl,
+          observedAt: item.observedAt,
+        })),
+        contacts: person.contacts
+          .filter((contact) => contact.publicListing === "allowed" && contact.contactPermission === "allowed")
+          .map((contact) => ({
+            channel: contact.channel,
+            value: contact.value,
+            sourceUrl: contact.source.sourceUrl,
+          })),
+        connectionAvailable: false,
+        label: "External public source",
+      }))
+  ).slice(0, 3);
+
   return NextResponse.json({
     results,
+    externalMatches,
+    externalDiscovery: {
+      searchedSources: externalDiscovery.results.map((item) => item.source),
+      skippedSources: externalDiscovery.skippedSources,
+      warnings: externalDiscovery.results.flatMap((item) => item.warnings),
+    },
     searchedPublishedProfiles: scanned,
     matchingPublishedProfiles: ranked.length,
     searchType: "published_profile_request_match",
