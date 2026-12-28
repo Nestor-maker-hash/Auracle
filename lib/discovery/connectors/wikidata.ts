@@ -40,12 +40,12 @@ function searchPhrase(query: DiscoveryQuery): string {
   // with skills, hours and location produces noisy entity-search queries.
   const explicitRole = query.requestedCapabilities?.find((value) => value.trim());
   const summaryRole = query.naturalLanguageRequest.match(
-    /(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\\s+(?:a|an)\\s+(.+?)(?=\\s+(?:who|with|to|for)\\b|[,.;]|$)/i,
+    /(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\s+(?:a|an)\s+(.+?)(?=\s+(?:who|with|to|for)\b|[,.;]|$)/i,
   )?.[1];
   const raw = (explicitRole ?? summaryRole ?? "")
-    .replace(/^[a-z_]+\\s*:\\s*/i, "")
-    .replace(/^(?:beginner|entry[- ]level|junior|senior|experienced)\\s+/i, "")
-    .replace(/\\s+(?:part[- ]time|full[- ]time|remote|worldwide).*$/i, "")
+    .replace(/^[a-z_]+\s*:\s*/i, "")
+    .replace(/^(?:beginner|entry[- ]level|junior|senior|experienced)\s+/i, "")
+    .replace(/\s+(?:part[- ]time|full[- ]time|remote|worldwide).*$/i, "")
     .trim();
 
   const stopWords = new Set(["a", "an", "the", "person", "people", "someone"]);
@@ -53,7 +53,7 @@ function searchPhrase(query: DiscoveryQuery): string {
     raw.normalize("NFKD")
       .replace(/[^a-z0-9+#. -]/gi, " ")
       .toLowerCase()
-      .split(/\\s+/)
+      .split(/\s+/)
       .filter((term) => term.length > 1 && !stopWords.has(term)),
   )].join(" ").slice(0, 80);
 }
