@@ -97,6 +97,30 @@ type DiscoveryResult = {
   contactStatus?: "not_contacted" | "pending" | "accepted" | "declined" | string;
 };
 
+type ExternalDiscoveryResult = {
+  id: string;
+  displayName: string;
+  profileUrl: string;
+  source: string;
+  sourceUrl: string;
+  lastCheckedAt: string;
+  freshness: string;
+  identityConfidence: string;
+  score: number;
+  reasons: string[];
+  unknowns: string[];
+  evidence: { claim: string; kind: string; epistemicStatus: string; sourceUrl: string; observedAt: string }[];
+  contacts: { channel: string; value: string; sourceUrl: string }[];
+  connectionAvailable: boolean;
+};
+
+type ExternalDiscoveryMeta = {
+  searchedSources: string[];
+  skippedSources: { source: string; reason: string }[];
+  warnings: string[];
+  note: string;
+};
+
 type OpportunityDraft = {
   id: string;
   intent_type: string;
@@ -159,6 +183,8 @@ export default function Home() {
   const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [intelligenceError, setIntelligenceError] = useState("");
   const [discoveryResults, setDiscoveryResults] = useState<DiscoveryResult[]>([]);
+  const [externalDiscoveryResults, setExternalDiscoveryResults] = useState<ExternalDiscoveryResult[]>([]);
+  const [externalDiscoveryMeta, setExternalDiscoveryMeta] = useState<ExternalDiscoveryMeta | null>(null);
   const [discoveryOpportunityId, setDiscoveryOpportunityId] = useState("");
   const [discoveryLoading, setDiscoveryLoading] = useState(false);
   const [discoveryError, setDiscoveryError] = useState("");
@@ -351,6 +377,8 @@ export default function Home() {
     setDiscoveryLoading(true);
     setDiscoveryError("");
     setDiscoveryResults([]);
+    setExternalDiscoveryResults([]);
+    setExternalDiscoveryMeta(null);
     setActiveMessageMatch("");
     try {
       const response = await fetch("/api/discover", {
@@ -358,10 +386,23 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ opportunityId: discoveryOpportunityId }),
       });
-      const data = await response.json() as { error?: string; results?: DiscoveryResult[] };
+      const data = await response.json() as {
+        error?: string;
+        results?: DiscoveryResult[];
+        externalMatches?: ExternalDiscoveryResult[];
+        externalDiscovery?: ExternalDiscoveryMeta;
+      };
       if (!response.ok) throw new Error(data.error || "Unable to search for matches.");
-      setDiscoveryResults(Array.isArray(data.results) ? data.results : []);
-      if (!data.results?.length) setDiscoveryError("No eligible, owner-consented matches were found yet. This is not proof that no suitable people exist; more members may need to confirm and share relevant facts.");
+      const memberMatches = Array.isArray(data.results) ? data.results : [];
+      const publicMatches = Array.isArray(data.externalMatches) ? data.externalMatches : [];
+      setDiscoveryResults(memberMatches);
+      setExternalDiscoveryResults(publicMatches);
+      setExternalDiscoveryMeta(data.externalDiscovery ?? null);
+      if (!memberMatches.length && !publicMatches.length) {
+        setDiscoveryError(data.externalDiscovery?.warnings?.length
+          ? data.externalDiscovery.warnings.join(" ")
+          : "No eligible matches were found in the sources searched. This is not proof that no suitable people exist.");
+      }
     } catch (error) {
       setDiscoveryError(error instanceof Error ? error.message : "Unable to search for matches.");
     } finally {
@@ -767,6 +808,37 @@ export default function Home() {
                   </button>
                   <p className="discovery-note">Fit scores are ranking aids, not guarantees, endorsements or independent verification. Missing information remains an unknown.</p>
                   {discoveryError && <div className="discovery-notice" role="status">{discoveryError}</div>}
+                  {externalDiscoveryMeta && (
+                    <div className="discovery-note">
+                      <strong>Public-source discovery</strong>
+                      <p>{externalDiscoveryMeta.note}</p>
+                      {externalDiscoveryMeta.searchedSources.length > 0 && <p>Sources searched: {externalDiscoveryMeta.searchedSources.join(", ")}</p>}
+                      {externalDiscoveryMeta.warnings.map((warning, index) => <p key={`external-warning-${index}`}>{warning}</p>)}
+                    </div>
+                  )}
+                  {externalDiscoveryResults.length > 0 && (
+                    <div className="discovery-results">
+                      <div className="section-heading"><h3>People found outside AURACLE</h3><span>{externalDiscoveryResults.length} found</span></div>
+                      {externalDiscoveryResults.map((match) => (
+                        <article className="match-card" key={match.id}>
+                          <div className="match-topline">
+                            <div><strong>{match.displayName}</strong><p>Public record · {match.source} · identity confidence: {match.identityConfidence}</p></div>
+                            <span className="match-score">{match.score}%</span>
+                          </div>
+                          <div className="match-score-track"><span style={{ width: `${Math.max(0, Math.min(100, match.score))}%` }} /></div>
+                          {match.reasons.length > 0 && <div className="match-reasons"><strong>Why this may fit</strong><ul>{match.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
+                          {match.unknowns.length > 0 && <p className="match-unknowns">Still to confirm: {match.unknowns.join(" · ")}</p>}
+                          <p className="discovery-note">This is a public-source record, not an AURACLE member or independently verified identity. Last checked: {match.lastCheckedAt ? new Date(match.lastCheckedAt).toLocaleDateString() : "unknown"}.</p>
+                          <div className="match-actions">
+                            <a className="record-action" href={match.profileUrl} target="_blank" rel="noreferrer">View public profile <ArrowUpRight size={14} /></a>
+                            <a className="record-action muted" href={match.sourceUrl} target="_blank" rel="noreferrer">View source record</a>
+                          </div>
+                          {match.contacts.length > 0 && <div className="match-reasons"><strong>Public contact routes</strong><ul>{match.contacts.map((contact) => <li key={`${contact.channel}-${contact.value}`}>{contact.channel}: <a href={contact.sourceUrl} target="_blank" rel="noreferrer">source listing</a></li>)}</ul></div>}
+                          <p className="discovery-note">AURACLE messaging is not available for external profiles. Contact only through a route the person has publicly provided for this purpose.</p>
+                        </article>
+                      ))}
+                    </div>
+                  )}
                   {discoveryResults.length > 0 && (
                     <div className="discovery-results">
                       <div className="section-heading"><h3>Potential matches</h3><span>{discoveryResults.length} found</span></div>
