@@ -131,11 +131,10 @@ export async function POST(request: NextRequest) {
 
       for (const criterion of effectiveCriteria) {
         totalWeight += criterion.weight;
-        const isRoleCriterion = /\b(role|occupation|profession|job title)\b/i.test(criterion.label);
         // Use the same conservative role aliases and complete-phrase skill
         // matching as opportunity discovery. Shared keywords alone are not proof.
         const criterionCoverage = criterion.terms.some((term) =>
-          isRoleCriterion ? matchesRole(text, term) : matchesSkill(text, term)
+          matchesRole(text, term) || matchesSkill(text, term)
         ) ? 1 : 0;
         if (criterionCoverage > 0) {
           matchedCriteria.push(criterion.label);
