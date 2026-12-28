@@ -283,8 +283,8 @@ export async function POST(request: NextRequest) {
     start = end;
   }
   const eligibleCount = ranked.length;
-  // Return a small, useful shortlist rather than overwhelming the requester.
-  ranked.splice(3);
+  // Return up to 20 eligible matches; keep the full ranked pool for fairness accounting.
+  ranked.splice(20);
 
   const { data: run, error: runError } = await admin.from("opportunity_match_runs")
     .insert({
