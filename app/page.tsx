@@ -816,32 +816,9 @@ export default function Home() {
                       {externalDiscoveryMeta.warnings.map((warning, index) => <p key={`external-warning-${index}`}>{warning}</p>)}
                     </div>
                   )}
-                  {externalDiscoveryResults.length > 0 && (
-                    <div className="discovery-results">
-                      <div className="section-heading"><h3>People found outside AURACLE</h3><span>{externalDiscoveryResults.length} found</span></div>
-                      {externalDiscoveryResults.map((match) => (
-                        <article className="match-card" key={match.id}>
-                          <div className="match-topline">
-                            <div><strong>{match.displayName}</strong><p>Public record · {match.source} · identity confidence: {match.identityConfidence}</p></div>
-                            <span className="match-score">{match.score}%</span>
-                          </div>
-                          <div className="match-score-track"><span style={{ width: `${Math.max(0, Math.min(100, match.score))}%` }} /></div>
-                          {match.reasons.length > 0 && <div className="match-reasons"><strong>Why this may fit</strong><ul>{match.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
-                          {match.unknowns.length > 0 && <p className="match-unknowns">Still to confirm: {match.unknowns.join(" · ")}</p>}
-                          <p className="discovery-note">This is a public-source record, not an AURACLE member or independently verified identity. Last checked: {match.lastCheckedAt ? new Date(match.lastCheckedAt).toLocaleDateString() : "unknown"}.</p>
-                          <div className="match-actions">
-                            <a className="record-action" href={match.profileUrl} target="_blank" rel="noreferrer">View public profile <ArrowUpRight size={14} /></a>
-                            <a className="record-action muted" href={match.sourceUrl} target="_blank" rel="noreferrer">View source record</a>
-                          </div>
-                          {match.contacts.length > 0 && <div className="match-reasons"><strong>Public contact routes</strong><ul>{match.contacts.map((contact) => <li key={`${contact.channel}-${contact.value}`}>{contact.channel}: <a href={contact.sourceUrl} target="_blank" rel="noreferrer">source listing</a></li>)}</ul></div>}
-                          <p className="discovery-note">AURACLE messaging is not available for external profiles. Contact only through a route the person has publicly provided for this purpose.</p>
-                        </article>
-                      ))}
-                    </div>
-                  )}
                   {discoveryResults.length > 0 && (
                     <div className="discovery-results">
-                      <div className="section-heading"><h3>Potential matches</h3><span>{discoveryResults.length} found</span></div>
+                      <div className="section-heading"><h3>AURACLE members</h3><span>{discoveryResults.length} found</span></div>
                       {discoveryResults.map((match, index) => (
                         <article className="match-card" key={match.id}>
                           <div className="match-topline"><div><strong>Potential match {index + 1}</strong><p>AURACLE member · identity is not shown in discovery results</p></div><span className="match-score">{match.adjustedScore}%</span></div>
@@ -862,6 +839,29 @@ export default function Home() {
                               setMessageRequestDraft("Hello, I'd like to connect with you on AURACLE. I came across your profile and would like to discuss a possible opportunity. Would you be open to chatting?");
                             }}>Send message request</button>
                           )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                  {externalDiscoveryResults.length > 0 && (
+                    <div className="discovery-results">
+                      <div className="section-heading"><h3>People found outside AURACLE</h3><span>{externalDiscoveryResults.length} found</span></div>
+                      {externalDiscoveryResults.map((match) => (
+                        <article className="match-card" key={match.id}>
+                          <div className="match-topline">
+                            <div><strong>{match.displayName}</strong><p>Public record · {match.source} · identity confidence: {match.identityConfidence}</p></div>
+                            <span className="match-score">{match.score}%</span>
+                          </div>
+                          <div className="match-score-track"><span style={{ width: `${Math.max(0, Math.min(100, match.score))}%` }} /></div>
+                          {match.reasons.length > 0 && <div className="match-reasons"><strong>Why this may fit</strong><ul>{match.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
+                          {match.unknowns.length > 0 && <p className="match-unknowns">Still to confirm: {match.unknowns.join(" · ")}</p>}
+                          <p className="discovery-note">This is a public-source record, not an AURACLE member or independently verified identity. Last checked: {match.lastCheckedAt ? new Date(match.lastCheckedAt).toLocaleDateString() : "unknown"}.</p>
+                          <div className="match-actions">
+                            <a className="record-action" href={match.profileUrl} target="_blank" rel="noreferrer">View public profile <ArrowUpRight size={14} /></a>
+                            <a className="record-action muted" href={match.sourceUrl} target="_blank" rel="noreferrer">View source record</a>
+                          </div>
+                          {match.contacts.length > 0 && <div className="match-reasons"><strong>Public contact routes</strong><ul>{match.contacts.map((contact) => <li key={`${contact.channel}-${contact.value}`}>{contact.channel}: <a href={contact.sourceUrl} target="_blank" rel="noreferrer">source listing</a></li>)}</ul></div>}
+                          <p className="discovery-note">AURACLE messaging is not available for external profiles. Contact only through a route the person has publicly provided for this purpose.</p>
                         </article>
                       ))}
                     </div>
