@@ -19,8 +19,8 @@ type TavilySearchResponse = {
 };
 
 function searchPhrase(query: DiscoveryQuery): string {
-  // Send only the requested capability terms. Do not forward the full chat,
-  // names, contact details, compensation, or other personal context.
+  // Send only a short capability-derived query, never the full conversation.
+  // Strip contact/financial/health details before calling the provider.
   const stopWords = new Set([
     "a", "an", "the", "i", "me", "my", "need", "want", "looking", "for",
     "find", "get", "someone", "somebody", "who", "that", "can", "could",
@@ -43,8 +43,11 @@ function searchPhrase(query: DiscoveryQuery): string {
     .slice(0, 120);
 
   if (!raw) return "";
-  const location = query.location?.trim().slice(0, 60);
-  return [raw, "professional profile portfolio personal website", location]
+  const location = query.location?.trim();
+  const coarseLocation = location && location.length <= 40 && !/\d|\b(?:street|st\.?|road|rd\.?|avenue|ave\.?|address|house|apartment|flat)\b/i.test(location)
+    ? location.replace(/[^a-z0-9, -]/gi, " ").replace(/\s+/g, " ").trim()
+    : "";
+  return [raw, "professional profile portfolio personal website", coarseLocation]
     .filter(Boolean)
     .join(" ");
 }
