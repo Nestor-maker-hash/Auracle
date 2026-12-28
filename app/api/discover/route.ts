@@ -138,11 +138,11 @@ export async function POST(request: NextRequest) {
   ].map((key) => requirements[key])
     .find((value): value is string => typeof value === "string" && Boolean(value.trim()));
   const roleFromSummary = opportunity.summary.match(
-    /(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\\s+(?:a|an)\\s+(.+?)(?=\\s+(?:who|with|to|for)\\b|[,.;]|$)/i,
+    /(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\s+(?:a|an)\s+(.+?)(?=\s+(?:who|with|to|for)\b|[,.;]|$)/i,
   )?.[1]?.trim();
   const externalRole = (roleFromRequirements ?? roleFromSummary ?? "")
-    .replace(/^(?:beginner|entry[- ]level|junior|senior|experienced)\\s+/i, "")
-    .replace(/\\s+(?:part[- ]time|full[- ]time|remote|worldwide).*$/i, "")
+    .replace(/^(?:beginner|entry[- ]level|junior|senior|experienced)\s+/i, "")
+    .replace(/\s+(?:part[- ]time|full[- ]time|remote|worldwide).*$/i, "")
     .trim();
 
   const externalDiscovery = await searchApprovedSources(
@@ -282,7 +282,8 @@ export async function POST(request: NextRequest) {
     start = end;
   }
   const eligibleCount = ranked.length;
-  // Return a small, useful shortlist rather than overwhelming the requester.\n  ranked.splice(3);
+  // Return a small, useful shortlist rather than overwhelming the requester.
+  ranked.splice(3);
 
   const { data: run, error: runError } = await admin.from("opportunity_match_runs")
     .insert({
