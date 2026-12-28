@@ -186,7 +186,7 @@ export async function POST(request: NextRequest) {
       naturalLanguageRequest: query || name,
       requestedCapabilities: effectiveCriteria.flatMap((criterion) => criterion.terms).slice(0, 5),
       limit: 3,
-      includeSources: getRegisteredDiscoverySources(),
+      includeSources: results.length < 3 ? getRegisteredDiscoverySources() : [],
     },
     { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES },
   );
