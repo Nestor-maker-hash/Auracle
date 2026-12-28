@@ -283,7 +283,7 @@ export async function POST(request: NextRequest) {
     start = end;
   }
   const eligibleCount = ranked.length;
-  // Return up to 20 eligible matches; keep the full ranked pool for fairness accounting.
+  // Return up to 20 eligible matches after fairness adjustments.
   ranked.splice(20);
 
   const { data: run, error: runError } = await admin.from("opportunity_match_runs")
