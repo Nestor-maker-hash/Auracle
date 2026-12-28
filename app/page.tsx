@@ -186,6 +186,14 @@ export default function Home() {
   const [externalDiscoveryResults, setExternalDiscoveryResults] = useState<ExternalDiscoveryResult[]>([]);
   const [externalDiscoveryMeta, setExternalDiscoveryMeta] = useState<ExternalDiscoveryMeta | null>(null);
   const [discoveryOpportunityId, setDiscoveryOpportunityId] = useState("");
+  const [discoveryQuery, setDiscoveryQuery] = useState("");
+  const [freeDiscoveryResults, setFreeDiscoveryResults] = useState<Array<{
+    displayName: string; headline: string | null; bio: string | null; location: string | null;
+    skills: string[] | null; services: string[] | null; products: string[] | null;
+    experience: string | null; publicProfileUrl: string; score: number;
+    matchedCriteria: string[]; unknowns: string[]; conflicts: string[];
+  }>>([]);
+
   const [discoveryLoading, setDiscoveryLoading] = useState(false);
   const [discoveryError, setDiscoveryError] = useState("");
   const [activeMessageMatch, setActiveMessageMatch] = useState("");
@@ -373,30 +381,48 @@ export default function Home() {
   }
 
   async function searchMatches() {
-    if (!discoveryOpportunityId) return;
+    const query = discoveryQuery.trim();
+    if (!query || discoveryLoading) return;
     setDiscoveryLoading(true);
     setDiscoveryError("");
     setDiscoveryResults([]);
     setExternalDiscoveryResults([]);
+    setFreeDiscoveryResults([]);
     setExternalDiscoveryMeta(null);
     setActiveMessageMatch("");
     try {
-      const response = await fetch("/api/discover", {
+      const response = await fetch("/api/member-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opportunityId: discoveryOpportunityId }),
+        body: JSON.stringify({ query }),
       });
       const data = await response.json() as {
         error?: string;
-        results?: DiscoveryResult[];
-        externalMatches?: ExternalDiscoveryResult[];
+        results?: Array<{
+          displayName: string; headline: string | null; bio: string | null; location: string | null;
+          skills: string[] | null; services: string[] | null; products: string[] | null;
+          experience: string | null; publicProfileUrl: string; score: number;
+          matchedCriteria: string[]; unknowns: string[]; conflicts: string[];
+        }>;
+        externalMatches?: Array<{
+          id: string; displayName: string; profileUrl: string; source: string; sourceUrl: string;
+          lastCheckedAt: string | null; freshness: string; identityConfidence: string;
+          capabilities?: string[]; evidence?: ExternalDiscoveryResult["evidence"];
+          contacts?: ExternalDiscoveryResult["contacts"]; connectionAvailable: boolean;
+        }>;
         externalDiscovery?: ExternalDiscoveryMeta;
       };
       if (!response.ok) throw new Error(data.error || "Unable to search for matches.");
       const memberMatches = Array.isArray(data.results) ? data.results : [];
       const publicMatches = Array.isArray(data.externalMatches) ? data.externalMatches : [];
-      setDiscoveryResults(memberMatches);
-      setExternalDiscoveryResults(publicMatches);
+      setFreeDiscoveryResults(memberMatches);
+      setExternalDiscoveryResults(publicMatches.map((match) => ({
+        id: match.id, displayName: match.displayName, profileUrl: match.profileUrl,
+        source: match.source, sourceUrl: match.sourceUrl, lastCheckedAt: match.lastCheckedAt ?? "",
+        freshness: match.freshness, identityConfidence: match.identityConfidence, score: 0,
+        reasons: match.capabilities ?? [], unknowns: [], evidence: match.evidence ?? [],
+        contacts: match.contacts ?? [], connectionAvailable: match.connectionAvailable,
+      })));
       setExternalDiscoveryMeta(data.externalDiscovery ?? null);
       if (!memberMatches.length && !publicMatches.length) {
         setDiscoveryError(data.externalDiscovery?.warnings?.length
@@ -795,17 +821,28 @@ export default function Home() {
               </div>
               {!authenticated ? <div className="engine-notice"><ShieldCheck size={15} /><div><strong>Sign in to discover matches.</strong><p>Discovery is tied to your private AURACLE account.</p></div></div> : (
                 <>
-                  <label className="discovery-label" htmlFor="discovery-opportunity">Choose an opportunity</label>
-                  <select id="discovery-opportunity" className="discovery-select" value={discoveryOpportunityId} onChange={(event) => { setDiscoveryOpportunityId(event.target.value); setDiscoveryResults([]); }}>
-                    <option value="">Select an opportunity</option>
-                    {opportunityDrafts.map((item) => <option key={item.id} value={item.id}>{item.summary.slice(0, 100)} — {readableLabel(item.status)}</option>)}
-                  </select>
-                  {discoveryOpportunityId && !["draft_ready", "owner_confirmed"].includes(opportunityDrafts.find((item) => item.id === discoveryOpportunityId)?.status ?? "") && (
-                    <p className="discovery-note">This opportunity needs more clarification before it can be searched. Review it in My intelligence.</p>
+                  <label className="discovery-label" htmlFor="discovery-query">What are you looking for?</label>
+                  <form className="discovery-query-form" onSubmit={(event) => { event.preventDefault(); void searchMatches(); }}>
+                    <input id="discovery-query" className="discovery-select" type="search" value={discoveryQuery}
+                      onChange={(event) => { setDiscoveryQuery(event.target.value); setDiscoveryError(""); }}
+                      placeholder="e.g. Find me a software engineer" maxLength={500} />
+                    <button className="discovery-search" type="submit" disabled={!discoveryQuery.trim() || discoveryLoading}>
+                      <Compass size={16} /> {discoveryLoading ? "Searching…" : "Search"}
+                    </button>
+                  </form>
+                  {opportunityDrafts.some((item) => ["draft_ready", "owner_confirmed"].includes(item.status)) && (
+                    <details className="discovery-saved-opportunities">
+                      <summary>Or use a saved opportunity</summary>
+                      <select className="discovery-select" value={discoveryOpportunityId} onChange={(event) => {
+                        const selected = opportunityDrafts.find((item) => item.id === event.target.value);
+                        setDiscoveryOpportunityId(event.target.value);
+                        if (selected) setDiscoveryQuery(selected.summary);
+                      }}>
+                        <option value="">Choose a saved opportunity</option>
+                        {opportunityDrafts.filter((item) => ["draft_ready", "owner_confirmed"].includes(item.status)).map((item) => <option key={item.id} value={item.id}>{item.summary.slice(0, 100)}</option>)}
+                      </select>
+                    </details>
                   )}
-                  <button className="discovery-search" onClick={() => void searchMatches()} disabled={!discoveryOpportunityId || discoveryLoading || !["draft_ready", "owner_confirmed"].includes(opportunityDrafts.find((item) => item.id === discoveryOpportunityId)?.status ?? "")}>
-                    <Compass size={16} /> {discoveryLoading ? "Searching…" : "Search for matches"}
-                  </button>
                   <p className="discovery-note">Fit scores are ranking aids, not guarantees, endorsements or independent verification. Missing information remains an unknown.</p>
                   {discoveryError && <div className="discovery-notice" role="status">{discoveryError}</div>}
                   {externalDiscoveryMeta && (
@@ -816,29 +853,23 @@ export default function Home() {
                       {externalDiscoveryMeta.warnings.map((warning, index) => <p key={`external-warning-${index}`}>{warning}</p>)}
                     </div>
                   )}
-                  {discoveryResults.length > 0 && (
+                  {freeDiscoveryResults.length > 0 && (
                     <div className="discovery-results">
-                      <div className="section-heading"><h3>AURACLE members</h3><span>{discoveryResults.length} found</span></div>
-                      {discoveryResults.map((match, index) => (
-                        <article className="match-card" key={match.id}>
-                          <div className="match-topline"><div><strong>Potential match {index + 1}</strong><p>AURACLE member · identity is not shown in discovery results</p></div><span className="match-score">{match.adjustedScore}%</span></div>
-                          <div className="match-score-track"><span style={{ width: `${match.adjustedScore}%` }} /></div>
-                          {match.reasons.length > 0 && <div className="match-reasons"><strong>Why this may fit</strong><ul>{match.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
-                          {match.unknowns.length > 0 && <p className="match-unknowns">Still to confirm: {match.unknowns.join(" · ")}</p>}
-                          {sentRequestIds.includes(match.id) ? <div className="request-sent">Message request sent</div> : activeMessageMatch === match.id ? (
-                            <div className="message-request-editor">
-                              <label htmlFor={`request-${match.id}`}>Review your message</label>
-                              <textarea id={`request-${match.id}`} value={messageRequestDraft} onChange={(event) => setMessageRequestDraft(event.target.value)} rows={4} maxLength={4000} />
-                              <div className="match-actions"><button className="record-action muted" onClick={() => setActiveMessageMatch("")}>Cancel</button><button className="discovery-search" onClick={() => void sendMessageRequest(match.id)} disabled={sendingRequest || !messageRequestDraft.trim()}>{sendingRequest ? "Sending…" : "Send message request"}</button></div>
-                            </div>
-                          ) : opportunityDrafts.find((item) => item.id === discoveryOpportunityId)?.status !== "owner_confirmed" ? (
-                            <p className="discovery-note">Confirm this opportunity in My intelligence before sending a message request.</p>
-                          ) : (
-                            <button className="discovery-search" onClick={() => {
-                              setActiveMessageMatch(match.id);
-                              setMessageRequestDraft("Hello, I'd like to connect with you on AURACLE. I came across your profile and would like to discuss a possible opportunity. Would you be open to chatting?");
-                            }}>Send message request</button>
-                          )}
+                      <div className="section-heading"><h3>AURACLE members</h3><span>{freeDiscoveryResults.length} found</span></div>
+                      {freeDiscoveryResults.map((match) => (
+                        <article className="match-card" key={match.publicProfileUrl}>
+                          <div className="match-topline"><div><strong>{match.displayName}</strong><p>AURACLE member · published profile</p></div><span className="match-score">{match.score}%</span></div>
+                          {match.headline && <p>{match.headline}</p>}
+                          {match.bio && <p>{match.bio}</p>}
+                          {match.location && <p className="discovery-note">{match.location}</p>}
+                          {match.skills?.length ? <p className="discovery-note">Skills: {match.skills.slice(0, 8).join(" · ")}</p> : null}
+                          {match.services?.length ? <p className="discovery-note">Services: {match.services.slice(0, 8).join(" · ")}</p> : null}
+                          {match.products?.length ? <p className="discovery-note">Products: {match.products.slice(0, 8).join(" · ")}</p> : null}
+                          {match.experience && <p>{match.experience}</p>}
+                          {match.matchedCriteria.length > 0 && <p className="discovery-note">Matches: {match.matchedCriteria.join(" · ")}</p>}
+                          {match.unknowns.length > 0 && <p className="match-unknowns">Not established: {match.unknowns.join(" · ")}</p>}
+                          {match.conflicts.length > 0 && <p className="match-unknowns">Conflicts: {match.conflicts.join(" · ")}</p>}
+                          <Link className="record-action" href={match.publicProfileUrl}>View public profile <ArrowUpRight size={14} /></Link>
                         </article>
                       ))}
                     </div>
