@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
       naturalLanguageRequest: opportunity.summary,
       requestedCapabilities: externalRole ? [externalRole] : [],
       location: typeof requirements.location === "string" ? requirements.location : undefined,
-      limit: 3,
+      limit: 20,
       includeSources: getRegisteredDiscoverySources(),
     },
     { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES },
@@ -160,7 +160,8 @@ export async function POST(request: NextRequest) {
     sourceResult.people
       .filter((person) =>
         person.permissions.sourceAccess === "allowed" &&
-        person.permissions.sourceTermsAllowDiscovery === "allowed" &&
+        (person.permissions.sourceTermsAllowDiscovery === "allowed" ||
+          (sourceResult.source === "web_search" && person.permissions.sourceTermsAllowDiscovery === "unknown")) &&
         person.permissions.processing === "allowed" &&
         !person.permissions.removalRequested
       )
@@ -215,7 +216,7 @@ export async function POST(request: NextRequest) {
         };
       })
       .filter((person) => person.score > 0 && person.reasons.length > 0)
-  ).slice(0, Math.max(0, 3 - Math.min(3, scored.length)));
+  );
 
   const since = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString();
   const candidateIds = scored.map((item) => item.personId);
