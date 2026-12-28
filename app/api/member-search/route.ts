@@ -194,7 +194,8 @@ export async function POST(request: NextRequest) {
     sourceResult.people
       .filter((person) =>
         person.permissions.sourceAccess === "allowed" &&
-        person.permissions.sourceTermsAllowDiscovery === "allowed" &&
+        (person.permissions.sourceTermsAllowDiscovery === "allowed" ||
+          (sourceResult.source === "web_search" && person.permissions.sourceTermsAllowDiscovery === "unknown")) &&
         person.permissions.processing === "allowed" &&
         !person.permissions.removalRequested
       )
@@ -225,7 +226,7 @@ export async function POST(request: NextRequest) {
             sourceUrl: contact.source.sourceUrl,
           })),
         connectionAvailable: false,
-        label: "External public source",
+        label: sourceResult.source === "web_search" ? "Unverified public-web lead" : "External public source",
       }))
   ).slice(0, Math.max(0, 3 - results.length));
 
