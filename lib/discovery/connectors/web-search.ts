@@ -165,7 +165,7 @@ export const webSearchConnector: DiscoveryConnector = {
         body: JSON.stringify({
           query: phrase,
           search_depth: "basic",
-          max_results: Math.min(5, Math.max(1, query.limit ?? 3)),
+          max_results: Math.min(20, Math.max(1, query.limit ?? 20)),
           include_answer: false,
           include_raw_content: false,
           include_images: false,
