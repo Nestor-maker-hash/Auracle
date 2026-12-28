@@ -14,7 +14,6 @@ Never expose this key through a `NEXT_PUBLIC_` variable or return it to the brow
 
 ## Search behaviour
 
-- Sends a short capability/role query, not the full conversation.
 - Sends only a short capability-derived query, not the full conversation; email addresses, phone numbers, compensation terms, and URLs are stripped before submission.
 - Requests basic search results and short excerpts; raw page content and generated answers are disabled.
 - Limits each request to five results and applies a request timeout.
