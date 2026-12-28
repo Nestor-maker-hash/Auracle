@@ -215,7 +215,7 @@ export async function POST(request: NextRequest) {
         };
       })
       .filter((person) => person.score > 0 && person.reasons.length > 0)
-  ).slice(0, 3);
+  ).slice(0, Math.max(0, 3 - Math.min(3, scored.length)));
 
   const since = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString();
   const candidateIds = scored.map((item) => item.personId);
