@@ -36,26 +36,26 @@ function userAgent(): string | null {
 }
 
 function searchPhrase(query: DiscoveryQuery): string {
-  const stopWords = new Set([
-    "find", "me", "someone", "somebody", "looking", "need", "want",
-    "with", "who", "can", "could", "please", "the", "for", "and",
-    "that", "from", "their", "they", "person", "people", "hire",
-    "a", "an", "in", "at", "to", "of", "is", "are",
-  ]);
+  // Search Wikidata for one occupation at a time. Combining the full request
+  // with skills, hours and location produces noisy entity-search queries.
+  const explicitRole = query.requestedCapabilities?.find((value) => value.trim());
+  const summaryRole = query.naturalLanguageRequest.match(
+    /(?:looking for|need|seeking|find(?: me)?|hire(?: me)?)\\s+(?:a|an)\\s+(.+?)(?=\\s+(?:who|with|to|for)\\b|[,.;]|$)/i,
+  )?.[1];
+  const raw = (explicitRole ?? summaryRole ?? "")
+    .replace(/^[a-z_]+\\s*:\\s*/i, "")
+    .replace(/^(?:beginner|entry[- ]level|junior|senior|experienced)\\s+/i, "")
+    .replace(/\\s+(?:part[- ]time|full[- ]time|remote|worldwide).*$/i, "")
+    .trim();
 
-  const raw = [
-    ...(query.requestedCapabilities ?? []),
-    query.naturalLanguageRequest,
-  ].join(" ")
-    .replace(/\b(?:candidate_skills|required_skills|skills_required|role|occupation|profession|job_title)\s*:\s*/gi, " ")
-    .toLowerCase();
-
+  const stopWords = new Set(["a", "an", "the", "person", "people", "someone"]);
   return [...new Set(
     raw.normalize("NFKD")
-      .replace(/[^a-z0-9+#. ]/g, " ")
-      .split(/\s+/)
-      .filter((term) => term.length > 2 && !stopWords.has(term)),
-  )].join(" ").slice(0, 120);
+      .replace(/[^a-z0-9+#. -]/gi, " ")
+      .toLowerCase()
+      .split(/\\s+/)
+      .filter((term) => term.length > 1 && !stopWords.has(term)),
+  )].join(" ").slice(0, 80);
 }
 
 async function searchEntities(
