@@ -339,7 +339,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   });
   registry.register({
     name: "search_members",
-    description: "Search for people, service providers, suppliers, makers, collaborators or other capabilities for natural-language requests such as 'I need a plumber', 'find someone who builds mobile apps', 'I need a cement supplier', or a named-person lookup. Always search eligible AURACLE member profiles first and prioritise those results. Then search approved external public sources only to fill any remaining places in a maximum three-result shortlist. Clearly distinguish AURACLE members from external public records. The request determines the matching criteria; do not route by a hard-coded category. Search only fields members chose to publish and external sources approved by server policy. Do not infer personal attributes, credentials, availability, inventory or intentions that are not explicitly disclosed. Missing evidence is unknown, not a mismatch. External records are not AURACLE members and do not gain AURACLE messaging access.",
+    description: "Search for people, service providers, suppliers, makers, collaborators or other capabilities for natural-language requests such as 'I need a plumber', 'find someone who builds mobile apps', 'I need a cement supplier', or a named-person lookup. Always search eligible AURACLE member profiles first and prioritise those results. Then search approved external public sources and return up to 20 relevant external leads separately from member results. Clearly distinguish AURACLE members from external public records. The request determines the matching criteria; do not route by a hard-coded category. Search only fields members chose to publish and external sources approved by server policy. Do not infer personal attributes, credentials, availability, inventory or intentions that are not explicitly disclosed. Missing evidence is unknown, not a mismatch. External records are not AURACLE members and do not gain AURACLE messaging access.",
     risk: "read",
     inputSchema: {
       type: "object",
@@ -542,7 +542,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       } => !!item && typeof item === "object" &&
         typeof (item as { id?: unknown }).id === "string" &&
         typeof (item as { profileUrl?: unknown }).profileUrl === "string")
-      .slice(0, 3);
+      .slice(0, 20);
 
     const actionPayload = { discoveryMatches, publicProfileMatches, externalMatches, profileAction };
     // Persist the assistant text and its interactive results in one database
