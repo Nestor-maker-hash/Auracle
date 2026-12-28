@@ -472,9 +472,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
     };
     const resultCount = Array.isArray(data.results) ? data.results.length : 0;
     const matchedCount = typeof data.matchingPublishedProfiles === "number" ? data.matchingPublishedProfiles : resultCount;
-    result.message = resultCount
-      ? `I searched ${typeof data.searchedPublishedProfiles === "number" ? data.searchedPublishedProfiles : "the"} eligible published profiles and found ${matchedCount} matching profile${matchedCount === 1 ? "" : "s"}. Candidate details below come directly from those database records; anything not stated remains unknown.`
-      : "I searched the eligible published profiles and found no matching profile. I won't invent candidates or profile links.";
+    const externalCount = Array.isArray((verifiedMemberSearch.data as Record<string, unknown>).externalMatches)
+      ? ((verifiedMemberSearch.data as Record<string, unknown>).externalMatches as unknown[]).length
+      : 0;
+    result.message = resultCount || externalCount
+      ? `I searched ${typeof data.searchedPublishedProfiles === "number" ? data.searchedPublishedProfiles : "the"} eligible AURACLE member profiles first and found ${matchedCount} matching member profile${matchedCount === 1 ? "" : "s"}.${externalCount ? ` I then checked approved public sources and found ${externalCount} additional external result${externalCount === 1 ? "" : "s"}.` : " I also checked approved public sources; no additional external match was returned."} Member results are prioritised. External records are separately labelled, source-linked and are not AURACLE members; contact and identity details may be unknown.`
+      : "I searched eligible AURACLE member profiles first, then checked approved public sources. Neither search returned a supported match. I won't invent candidates or profile links.";
   }
 
   if (result.status === "failed" || result.status === "unavailable") {
@@ -529,7 +532,19 @@ export async function POST(request: NextRequest, context: RouteContext) {
         typeof (item as { publicProfileUrl?: unknown }).publicProfileUrl === "string")
       .slice(0, 20);
 
-    const actionPayload = { discoveryMatches, publicProfileMatches, profileAction };
+    const externalMatches = successfulToolData
+      .flatMap((data) => Array.isArray(data.externalMatches) ? data.externalMatches : [])
+      .filter((item): item is {
+        id: string; displayName: string; profileUrl: string; source: string; sourceUrl: string;
+        lastCheckedAt: string; freshness: string; identityConfidence: string; capabilities: string[];
+        biography: string | null; location: string | null; evidence: Array<{claim:string;kind:string;epistemicStatus:string;sourceUrl:string;observedAt:string}>;
+        contacts: Array<{channel:string;value:string;sourceUrl:string}>; connectionAvailable: boolean; label: string;
+      } => !!item && typeof item === "object" &&
+        typeof (item as { id?: unknown }).id === "string" &&
+        typeof (item as { profileUrl?: unknown }).profileUrl === "string")
+      .slice(0, 3);
+
+    const actionPayload = { discoveryMatches, publicProfileMatches, externalMatches, profileAction };
     // Persist the assistant text and its interactive results in one database
     // round-trip so a completed search can be returned to the chat sooner.
     const { data: assistantMessage, error: assistantInsertError } = await admin.from("conversation_messages")
