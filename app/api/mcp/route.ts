@@ -13,7 +13,7 @@ const PROTOCOL_VERSION = "2025-11-25";
 const SUPPORTED_PROTOCOLS = ["2025-11-25", "2025-06-18", "2024-11-05"] as const;
 const MAX_BODY_BYTES = 64 * 1024;
 const RESOURCE_METADATA_URL = "https://auracle-seven.vercel.app/.well-known/oauth-protected-resource";
-const AUTH_CHALLENGE = `Bearer realm="Auracle MCP", resource_metadata="${RESOURCE_METADATA_URL}"`;
+const AUTH_CHALLENGE = `Bearer realm="Auracle MCP", resource_metadata="${RESOURCE_METADATA_URL}", error="invalid_token", error_description="Connect an Auracle account to continue"`;
 const OAUTH_SECURITY = [{ type: "oauth2", scopes: [] }];
 
 const TOOL_DEFINITIONS = [
