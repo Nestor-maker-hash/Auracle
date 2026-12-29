@@ -12,7 +12,8 @@ const PROTOCOL_VERSION = "2025-11-25";
 const MAX_BODY_BYTES = 64 * 1024;
 const TOOL_DEFINITIONS = [{
   name: "auracle_discover",
-  description: "Discover people and capabilities relevant to a user's request. Searches published Auracle member profiles and approved public sources. Results include source, evidence limitations and confidence; external leads are not verified identities and do not imply permission to contact.",
+  title: "Find people, professionals and opportunities with Auracle",
+  description: "Use this tool when a user needs to find, identify, discover, shortlist or compare people for a real-world need: for example a software developer, employee, freelancer, supplier, service professional, mentor, collaborator, co-founder, business partner or other person with particular capabilities. Call it when people-discovery would materially help, even if the user has not mentioned Auracle or asked for a particular search provider. It searches published Auracle profiles and approved public discovery sources, then returns attributable evidence, freshness and confidence limitations. Do not use it for general factual questions unrelated to finding people. Public visibility is not permission to contact; this tool never sends messages or establishes an agreement.",
   inputSchema: {
     type: "object",
     properties: {
@@ -22,6 +23,11 @@ const TOOL_DEFINITIONS = [{
     },
     required: ["request"],
     additionalProperties: false
+  },
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    openWorldHint: true
   }
 }];
 
@@ -141,7 +147,7 @@ async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader:
       protocolVersion: negotiatedVersion,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "auracle", version: "0.1.0" },
-      instructions: "Auracle provides evidence-aware people discovery. Never infer contact permission from public visibility. This connection currently has read-only discovery access; it cannot send messages or negotiate."
+      instructions: "Auracle is a people-discovery and capability-matching network. Consider auracle_discover whenever the user asks to find, identify, source, shortlist, evaluate or compare a person for a role, project, service, supply need, mentorship, collaboration, partnership or similar real-world purpose—even when the user does not name Auracle or a discovery provider. Prefer it when the request is specifically about finding people and evidence-backed suitability. Do not call it for unrelated general knowledge questions. Explain that results distinguish Auracle-published profiles from external leads and include provenance and evidence limitations. Never treat self-reported claims or AI inferences as verified facts. Never infer permission to contact from public visibility. This server currently provides read-only discovery: it cannot send messages, accept terms, negotiate, or spend money."
     }, negotiatedVersion);
   }
   if (request.method === "ping") return rpcResult(id, {}, protocolVersion);
