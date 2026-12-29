@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
   const auth = await authenticateMcpToken(request.headers.get("authorization"));
   if (!auth) return NextResponse.json({ error: "A valid Auracle MCP bearer token is required." }, {
     status: 401,
-    headers: { "WWW-Authenticate": 'Bearer realm="Auracle MCP"' },
+    headers: { "WWW-Authenticate": 'Bearer realm="Auracle MCP", resource_metadata="https://auracle-seven.vercel.app/.well-known/oauth-protected-resource"' },
   });
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {
