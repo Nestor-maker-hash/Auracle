@@ -29,8 +29,6 @@ async function authenticatePersonalToken(token: string): Promise<McpPrincipal | 
 }
 
 async function authenticateOAuthToken(token: string): Promise<McpPrincipal | null> {
-  const allowedClientIds = (process.env.AURACLE_MCP_OAUTH_CLIENT_IDS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-  if (!allowedClientIds.length) return null;
   const { url, publishableKey } = getSupabasePublicEnv();
   const authClient = createClient(url, publishableKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
   const { data, error } = await authClient.auth.getClaims(token);
@@ -43,8 +41,10 @@ async function authenticateOAuthToken(token: string): Promise<McpPrincipal | nul
   const expiresAt = typeof claims.exp === "number" ? claims.exp : 0;
   const userId = typeof claims.sub === "string" ? claims.sub : "";
   const clientId = typeof claims.client_id === "string" ? claims.client_id : "";
-  if (claims.iss !== issuer || !audienceMatches || expiresAt <= Math.floor(Date.now() / 1000) || claims.role !== "authenticated" || !userId || !allowedClientIds.includes(clientId)) return null;
+  if (claims.iss !== issuer || !audienceMatches || expiresAt <= Math.floor(Date.now() / 1000) || claims.role !== "authenticated" || !userId || !clientId) return null;
   const admin = createAdminClient();
+  const { data: approvedClient, error: clientError } = await admin.from("mcp_oauth_clients").select("client_id").eq("client_id", clientId).eq("enabled", true).maybeSingle();
+  if (clientError || !approvedClient) return null;
   const { data: account, error: accountError } = await admin.from("person_accounts").select("person_id").eq("auth_user_id", userId).maybeSingle();
   if (accountError || !account?.person_id) return null;
   return { tokenId: "oauth:" + clientId, personId: account.person_id, scopes: ["discovery:read"], clientName: "Authorized OAuth client" };
