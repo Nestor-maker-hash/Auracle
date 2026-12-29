@@ -13,6 +13,16 @@ This checklist is for the active Auracle Supabase project `vqtrfnkmblgdstchxnpz`
 - OAuth access-token validation checks the Supabase issuer, expiry, exact MCP audience, authenticated role, user identity and an enabled client ID in `public.mcp_oauth_clients`.
 - Personal Auracle bearer tokens remain supported for controlled development.
 
+## Supabase database migrations
+
+The following migrations have been applied and verified on project `vqtrfnkmblgdstchxnpz`:
+
+- `add_mcp_agent_tokens`
+- `add_mcp_oauth_client_allowlist`
+- `harden_mcp_oauth_hook_search_path`
+
+The token and OAuth-client tables have RLS enabled. No anon/authenticated read access is granted. The token hook is executable by `supabase_auth_admin` only and has an empty fixed `search_path`.
+
 ## Required Supabase dashboard configuration
 
 Do not enable this on an unrelated Supabase project.
@@ -54,4 +64,4 @@ References:
 
 ## Release status
 
-OAuth UI and application-side token validation are implemented in the feature branch. The Supabase migration is not applied, the OAuth Server and Custom Access Token Hook are not enabled, no ChatGPT OAuth client has been registered/allowlisted, and end-to-end OAuth is not yet verified. Do not advertise OAuth as live until those steps pass.
+OAuth UI, application-side token validation and all three database migrations are implemented. The migrations are applied to `vqtrfnkmblgdstchxnpz`. The OAuth Server and Custom Access Token Hook are not yet enabled, no ChatGPT OAuth client has been registered/allowlisted, and end-to-end OAuth is not yet verified. Do not advertise OAuth as live until those steps pass.
