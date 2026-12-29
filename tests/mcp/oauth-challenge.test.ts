@@ -1,15 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMcpAuthenticationRequiredResult, MCP_OAUTH_CHALLENGE } from "../../lib/mcp/oauth-challenge.ts";
+import { buildMcpAuthenticationRequiredResult, MCP_OAUTH_CHALLENGE, MCP_OAUTH_TOOL_CHALLENGE } from "../../lib/mcp/oauth-challenge.ts";
 
-test("tool auth challenge points to resource metadata and explains the required login", () => {
+test("invalid-token HTTP challenge points to resource metadata", () => {
   assert.match(MCP_OAUTH_CHALLENGE, /resource_metadata="https:\/\/auracle-seven\.vercel\.app\/\.well-known\/oauth-protected-resource"/);
   assert.match(MCP_OAUTH_CHALLENGE, /error="invalid_token"/);
   assert.match(MCP_OAUTH_CHALLENGE, /error_description="[^"]+"/);
 });
 
-test("tool auth error includes the OpenAI MCP authentication metadata", () => {
+test("missing-token tool error includes the OpenAI MCP authentication metadata", () => {
   const result = buildMcpAuthenticationRequiredResult();
   assert.equal(result.isError, true);
-  assert.deepEqual(result._meta["mcp/www_authenticate"], [MCP_OAUTH_CHALLENGE]);
+  assert.match(MCP_OAUTH_TOOL_CHALLENGE, /error="insufficient_scope"/);
+  assert.match(MCP_OAUTH_TOOL_CHALLENGE, /error_description="[^"]+"/);
+  assert.deepEqual(result._meta["mcp/www_authenticate"], [MCP_OAUTH_TOOL_CHALLENGE]);
 });
