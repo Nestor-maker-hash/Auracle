@@ -1,8 +1,8 @@
 const ROLE_GROUPS: string[][] = [
-  ["software engineer", "software developer", "software programmer"],
-  ["web developer", "website developer", "web application developer"],
-  ["frontend developer", "front end developer"],
-  ["backend developer", "back end developer"],
+  ["software engineer", "software engineers", "software developer", "software developers", "software programmer", "software programmers"],
+  ["web developer", "web developers", "website developer", "website developers", "web application developer", "web application developers"],
+  ["frontend developer", "frontend developers", "front end developer", "front end developers"],
+  ["backend developer", "backend developers", "back end developer", "back end developers"],
   ["plumber", "plumbing contractor"],
 ];
 
