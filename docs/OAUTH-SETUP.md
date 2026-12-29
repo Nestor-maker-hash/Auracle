@@ -17,7 +17,7 @@ Do not enable this on an unrelated Supabase project.
 1. Open the Auracle project in Supabase.
 2. Go to Authentication → OAuth Server and enable the OAuth 2.1 server.
 3. Set Authorization Path to `/oauth/consent`.
-4. Keep dynamic client registration disabled until the ChatGPT client registration approach is confirmed. If enabled later, require user approval and monitor/revoke registered clients.
+4. Enable dynamic client registration if the ChatGPT plugin flow uses DCR (Supabase currently documents DCR for MCP clients). Require user approval for every client, monitor registrations, and keep Auracle's separate `mcp_oauth_clients` allowlist as the final gate before any token receives the MCP audience.
 5. Confirm the discovery endpoint responds with valid metadata: `https://vqtrfnkmblgdstchxnpz.supabase.co/.well-known/oauth-authorization-server/auth/v1`.
 6. Configure the exact production redirect URI shown by the ChatGPT plugin setup page when registering/connecting the app.
 7. In Authentication → Hooks, enable the Custom Access Token Hook and select `public.mcp_oauth_access_token_hook`.
