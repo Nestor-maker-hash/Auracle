@@ -11,6 +11,7 @@ create table if not exists public.mcp_oauth_clients (
 
 alter table public.mcp_oauth_clients enable row level security;
 revoke all on public.mcp_oauth_clients from anon, authenticated;
+grant usage on schema public to supabase_auth_admin;
 grant select on public.mcp_oauth_clients to supabase_auth_admin;
 create policy "Supabase Auth can read MCP OAuth client allowlist"
   on public.mcp_oauth_clients for select to supabase_auth_admin using (true);
