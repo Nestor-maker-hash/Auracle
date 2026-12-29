@@ -33,9 +33,15 @@ curl -sS -X POST "$AURACLE_MCP_URL" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 ```
 
-Expected: `auracle_discover` and `get_profile` are listed. Both advertise OAuth security metadata. Listing tools must not disclose account or candidate data.
+Expected: `auracle_discover` and `get_profile` are listed. Only `get_profile` advertises OAuth security metadata; public discovery does not. Listing tools must not disclose account or candidate data.
 
-## 4. Test the tool-level OAuth challenge
+## 4. Test public discovery without a token
+
+Call `auracle_discover` with a valid request and no Authorization header. Expected: a successful tool result containing only profiles with both `is_published = true` and `allow_matching = true`, plus approved external-source results. The caller is excluded from results when authenticated; unauthenticated callers have no caller identity to exclude.
+
+Public member fields must stay within the fields displayed on the public profile page. Public visibility and matching opt-in do not grant permission to contact.
+
+## 5. Test the tool-level OAuth challenge
 
 ```bash
 curl -sS -X POST "$AURACLE_MCP_URL" \
@@ -46,14 +52,14 @@ curl -sS -X POST "$AURACLE_MCP_URL" \
 
 Expected: an error tool result with `_meta["mcp/www_authenticate"]` pointing to the protected-resource metadata document and containing an OAuth error plus an explanatory description. No placeholder profile ID or user data may be returned.
 
-## 5. Complete OAuth and test authenticated tools
+## 6. Complete OAuth and test authenticated tools
 
 After the Supabase dashboard setup in [OAUTH-SETUP.md](./OAUTH-SETUP.md):
 
 1. Connect with the MCP Inspector CLI. It will discover OAuth metadata and start the authorization-code + PKCE flow.
 2. Sign in with a dedicated Auracle test account and approve the read-only connection.
 3. Call `get_profile` with an empty argument object. Confirm the same stable person ID is returned on repeated calls and after token refresh.
-4. Call `auracle_discover` with a test need. Confirm the caller's own profile is excluded, published profiles require both owner publication and matching opt-in, and external results retain source/evidence caveats.
+4. Call `get_profile` without a token and confirm it remains protected. Call `auracle_discover` without a token and confirm public discovery succeeds. Then call discovery while authenticated and confirm the caller's own profile is excluded. Published profiles must require both owner publication and matching opt-in; external results retain source/evidence caveats.
 5. Revoke the OAuth grant or disable the test client in `mcp_oauth_clients`. Confirm protected calls fail closed.
 
 Example Inspector command:
@@ -70,10 +76,11 @@ For a discovery call, use `--tool-name auracle_discover --tool-arg request="Find
 
 Use a dedicated reviewer account and test profiles only. Do not use a real user's credentials as reviewer credentials. The Inspector CLI's OAuth flow uses a loopback browser callback; run it in an environment where that callback is reachable. See the [MCP Inspector documentation](https://modelcontextprotocol.io/docs/tools/inspector).
 
-## 6. Security boundaries
+## 7. Security boundaries
 
 - Never pass tokens in URL query parameters.
 - Do not log access tokens, refresh tokens, client secrets or authorization codes.
+- Public `auracle_discover` is read-only and unauthenticated; keep its result fields limited to the public profile page fields and profiles opted into matching.
 - Do not treat public visibility as permission to contact.
 - No messaging, negotiation, commitments or payments are exposed by this MCP endpoint.
 - Do not apply migrations or change Supabase dashboard settings in production as part of a smoke test.
