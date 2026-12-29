@@ -128,7 +128,10 @@ async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader:
   if (!hasId) return rpcError(null, -32600, "Request id is required");
   const id = request.id as JsonRpcId;
 
-  if (request.method !== "initialize" && !["2025-11-25", "2025-06-18", "2024-11-05"].includes(protocolHeader ?? "")) {\n    return rpcError(id, -32600, "A supported MCP-Protocol-Version header is required.");\n  }\n  if (request.method === "initialize") {
+  if (request.method !== "initialize" && !["2025-11-25", "2025-06-18", "2024-11-05"].includes(protocolHeader ?? "")) {
+    return rpcError(id, -32600, "A supported MCP-Protocol-Version header is required.");
+  }
+  if (request.method === "initialize") {
     const requested = isRecord(request.params) && typeof request.params.protocolVersion === "string"
       ? request.params.protocolVersion : PROTOCOL_VERSION;
     const supported = ["2025-11-25", "2025-06-18", "2024-11-05"];
