@@ -36,12 +36,11 @@ async function authenticateOAuthToken(token: string): Promise<McpPrincipal | nul
   const claims = data.claims as Record<string, unknown>;
   const issuer = url.replace(/\/$/, "") + "/auth/v1";
   const resource = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").replace(/\/$/, "") + "/api/mcp";
-  const audience = claims.aud;
-  const audienceMatches = audience === resource || (Array.isArray(audience) && audience.includes(resource));
-  const expiresAt = typeof claims.exp === "number" ? claims.exp : 0;
-  const userId = typeof claims.sub === "string" ? claims.sub : "";
-  const clientId = typeof claims.client_id === "string" ? claims.client_id : "";
-  if (claims.iss !== issuer || !audienceMatches || expiresAt <= Math.floor(Date.now() / 1000) || claims.role !== "authenticated" || !userId || !clientId) return null;
+  const { validateOAuthMcpClaims } = await import("@/lib/mcp/oauth-claims");
+  const validatedClaims = validateOAuthMcpClaims(claims, issuer, resource);
+  if (!validatedClaims) return null;
+  const userId = validatedClaims.sub;
+  const clientId = validatedClaims.client_id;
   const admin = createAdminClient();
   const { data: approvedClient, error: clientError } = await admin.from("mcp_oauth_clients").select("client_id").eq("client_id", clientId).eq("enabled", true).maybeSingle();
   if (clientError || !approvedClient) return null;
