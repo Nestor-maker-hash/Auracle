@@ -673,6 +673,7 @@ export default function Home() {
           <button className="side-link" onClick={openIntelligence}><Sparkles size={17} /><span>My intelligence</span></button>
           <button className={`side-link ${showDiscover ? "active" : ""}`} onClick={() => { setShowDiscover(true); setShowInbox(false); setShowIntelligence(false); }}><Compass size={17} /><span>Discover</span></button>
           <button className={`side-link ${showInbox ? "active" : ""}`} onClick={() => { setShowInbox(true); setShowDiscover(false); setShowIntelligence(false); setActiveInboxThreadId(""); void loadInbox(); }}><Inbox size={17} /><span>Inbox</span></button>
+          <Link className="side-link" href="/settings/agents" onClick={() => setMobileMenu(false)}><ShieldCheck size={17} /><span>AI agent connections</span></Link>
         </div>
         <div className="side-section recent-section">
           <div className="side-label-row"><p className="side-label">RECENT</p><span className="recent-count">{conversations.length || ""}</span></div>
