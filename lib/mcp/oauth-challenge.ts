@@ -1,7 +1,7 @@
 const RESOURCE_METADATA_URL = "https://auracle-seven.vercel.app/.well-known/oauth-protected-resource";
 
 export const MCP_OAUTH_CHALLENGE = `Bearer realm="Auracle MCP", resource_metadata="${RESOURCE_METADATA_URL}", error="invalid_token", error_description="The supplied Auracle credential is invalid, expired or revoked"`;
-export const MCP_OAUTH_TOOL_CHALLENGE = `Bearer realm="Auracle MCP", resource_metadata="${RESOURCE_METADATA_URL}", error="insufficient_scope", error_description="Connect an Auracle account to continue"`;
+export const MCP_OAUTH_TOOL_CHALLENGE = `Bearer realm="Auracle MCP", resource_metadata="${RESOURCE_METADATA_URL}"`;
 
 export function buildMcpAuthenticationRequiredResult() {
   return {
