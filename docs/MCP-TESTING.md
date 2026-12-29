@@ -37,7 +37,7 @@ Expected: `auracle_discover` and `get_profile` are listed. Only `get_profile` ad
 
 ## 4. Test public discovery without a token
 
-Call `auracle_discover` with a valid request and no Authorization header. Expected: a successful tool result containing only profiles with both `is_published = true` and `allow_matching = true`, plus approved external-source results. The caller is excluded from results when authenticated; unauthenticated callers have no caller identity to exclude.
+Call `auracle_discover` with a valid request and no Authorization header. Expected: a successful tool result containing only Auracle profiles with both `is_published = true` and `allow_matching = true`. No external-source search is performed and no external leads are returned. The caller is excluded from results when authenticated; unauthenticated callers have no caller identity to exclude.
 
 Public member fields must stay within the fields displayed on the public profile page. Public visibility and matching opt-in do not grant permission to contact.
 
@@ -59,7 +59,7 @@ After the Supabase dashboard setup in [OAUTH-SETUP.md](./OAUTH-SETUP.md):
 1. Connect with the MCP Inspector CLI. It will discover OAuth metadata and start the authorization-code + PKCE flow.
 2. Sign in with a dedicated Auracle test account and approve the read-only connection.
 3. Call `get_profile` with an empty argument object. Confirm the same stable person ID is returned on repeated calls and after token refresh.
-4. Call `get_profile` without a token and confirm it remains protected. Call `auracle_discover` without a token and confirm public discovery succeeds. Then call discovery while authenticated and confirm the caller's own profile is excluded. Published profiles must require both owner publication and matching opt-in; external results retain source/evidence caveats.
+4. Call `get_profile` without a token and confirm it remains protected. Call `auracle_discover` without a token and confirm public discovery succeeds. Then call discovery while authenticated and confirm the caller's own profile is excluded. Published profiles must require both owner publication and matching opt-in. The response contains no external leads.
 5. Revoke the OAuth grant or disable the test client in `mcp_oauth_clients`. Confirm protected calls fail closed.
 
 Example Inspector command:
