@@ -7,33 +7,48 @@ This checklist is for the active Auracle Supabase project `vqtrfnkmblgdstchxnpz`
 - OAuth consent UI at `/oauth/consent`.
 - Consent decision handler at `/api/oauth/decision`.
 - MCP protected-resource metadata at `/.well-known/oauth-protected-resource`.
-- Existing personal bearer tokens remain supported for controlled development.
+- OAuth access-token validation checks the Supabase issuer, expiry, exact MCP audience, authenticated role, user identity and an enabled client ID in `public.mcp_oauth_clients`.
+- Personal Auracle bearer tokens remain supported for controlled development.
 
 ## Required Supabase dashboard configuration
 
 Do not enable this on an unrelated Supabase project.
 
 1. Open the Auracle project in Supabase.
-2. Go to Authentication → OAuth Server.
-3. Enable the OAuth 2.1 server.
-4. Set Authorization Path to `/oauth/consent`.
-5. Keep dynamic client registration disabled for the first controlled test unless OpenAI's chosen client registration mode requires it. If enabled later, require user approval and monitor/revoke registered clients.
-6. Check the OAuth authorization-server discovery URL: `https://vqtrfnkmblgdstchxnpz.supabase.co/.well-known/oauth-authorization-server/auth/v1`.
-7. Configure the exact production redirect URI shown by the ChatGPT plugin setup page when registering/connecting the app.
+2. Go to Authentication → OAuth Server and enable the OAuth 2.1 server.
+3. Set Authorization Path to `/oauth/consent`.
+4. Keep dynamic client registration disabled until the ChatGPT client registration approach is confirmed. If enabled later, require user approval and monitor/revoke registered clients.
+5. Confirm the discovery endpoint responds with valid metadata: `https://vqtrfnkmblgdstchxnpz.supabase.co/.well-known/oauth-authorization-server/auth/v1`.
+6. Configure the exact production redirect URI shown by the ChatGPT plugin setup page when registering/connecting the app.
+7. In Authentication → Hooks, enable the Custom Access Token Hook and select `public.mcp_oauth_access_token_hook`.
+8. Confirm the project uses asymmetric JWT signing (ES256 or RS256), as recommended for OAuth/OIDC.
 
-## Security gates before enabling OAuth on production
+## Register and allow the ChatGPT client
 
-- Confirm the Supabase project uses asymmetric JWT signing (ES256 or RS256), especially if OIDC `openid` is requested.
-- Configure a Custom Access Token Hook to bind the issued token to the MCP resource audience and grant only Auracle's read-only discovery capability.
-- Verify issuer, audience, expiry, client identity and authorization scope on every MCP request.
-- Confirm OAuth consent UI displays client name, requested permissions and deny option.
-- Verify revocation and refresh-token behavior.
-- Do not remove the existing bearer-token fallback until OAuth is proven end-to-end in a preview deployment.
-- Never use the Supabase service-role key to validate or authorize an end-user OAuth session.
+After OpenAI's plugin connection flow provides the OAuth client ID, insert that exact ID into `public.mcp_oauth_clients` with a clear name and `enabled = true`. The database hook only changes the JWT audience for enabled clients; the MCP endpoint checks the same allowlist on every request. To revoke access, set `enabled = false` and revoke the client's OAuth grant/session in Supabase.
 
-Supabase reference: https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication
-OpenAI reference: https://developers.openai.com/plugins/build/auth
+Example SQL (replace both placeholders with the actual registered client ID and name):
 
-## Current limitation
+```sql
+insert into public.mcp_oauth_clients (client_id, name, enabled)
+values ('<exact-client-id>', '<ChatGPT client name>', true)
+on conflict (client_id) do update
+set name = excluded.name, enabled = true, updated_at = now();
+```
 
-The metadata and consent UI do not, by themselves, complete OAuth. The MCP request handler still needs to validate Supabase-issued OAuth access tokens with strict issuer, audience and scope checks. This must be completed and tested before advertising OAuth as supported or submitting the public plugin.
+## Security notes
+
+- Supabase's standard OAuth scopes (`openid`, `email`, `profile`, `phone`) do not provide custom per-tool permissions. The current Auracle server therefore exposes only read-only discovery and enforces its client allowlist and resource audience independently.
+- Do not add messaging or negotiation scopes until a separate durable owner-approved workflow is implemented.
+- Never use the Supabase service-role key to validate an end-user OAuth session.
+- Do not remove the personal-token fallback until OAuth has been proven end-to-end in a preview deployment.
+- Test issuer, audience, expiry, client allowlist, revocation, and refresh behavior before public submission.
+
+References:
+- https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication
+- https://supabase.com/docs/guides/auth/oauth-server/token-security
+- https://developers.openai.com/plugins/build/auth
+
+## Release status
+
+OAuth UI and application-side token validation are implemented in the feature branch. The Supabase migration is not applied, the OAuth Server and Custom Access Token Hook are not enabled, no ChatGPT OAuth client has been registered/allowlisted, and end-to-end OAuth is not yet verified. Do not advertise OAuth as live until those steps pass.
