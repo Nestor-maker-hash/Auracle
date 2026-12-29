@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateMcpToken, type McpPrincipal } from "@/lib/mcp/auth";
 import { buildMcpProfile } from "@/lib/mcp/profile";
-import { buildMcpAuthenticationRequiredResult, MCP_OMCP_OAUTH_CHALLENGE } from "@/lib/mcp/oauth-challenge";
+import { buildMcpAuthenticationRequiredResult, MCP_OAUTH_CHALLENGE } from "@/lib/mcp/oauth-challenge";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
 import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
@@ -228,7 +228,7 @@ export async function POST(request: NextRequest) {
   if (authorization && !principal) {
     return NextResponse.json({ error: "The supplied Auracle MCP credential is invalid, expired or revoked." }, {
       status: 401,
-      headers: { "WWW-Authenticate": AUTH_CHALLENGE },
+      headers: { "WWW-Authenticate": MCP_OAUTH_CHALLENGE },
     });
   }
   return handleRpc(principal, body, request.headers.get("mcp-protocol-version"));
