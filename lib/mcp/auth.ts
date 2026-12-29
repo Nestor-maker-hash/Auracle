@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const MCP_SCOPES = ["discovery:read", "engagement:prepare", "engagement:message"] as const;
+export const MCP_SCOPES = ["discovery:read"] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 export type McpPrincipal = {
