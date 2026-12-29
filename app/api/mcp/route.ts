@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateMcpToken, type McpPrincipal } from "@/lib/mcp/auth";
 import { buildMcpProfile } from "@/lib/mcp/profile";
+import { buildMcpAuthenticationRequiredResult, MCP_OMCP_OAUTH_CHALLENGE } from "@/lib/mcp/oauth-challenge";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
 import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
@@ -12,8 +13,6 @@ export const runtime = "nodejs";
 const PROTOCOL_VERSION = "2025-11-25";
 const SUPPORTED_PROTOCOLS = ["2025-11-25", "2025-06-18", "2024-11-05"] as const;
 const MAX_BODY_BYTES = 64 * 1024;
-const RESOURCE_METADATA_URL = "https://auracle-seven.vercel.app/.well-known/oauth-protected-resource";
-const AUTH_CHALLENGE = `Bearer realm="Auracle MCP", resource_metadata="${RESOURCE_METADATA_URL}", error="invalid_token", error_description="Connect an Auracle account to continue"`;
 const OAUTH_SECURITY = [{ type: "oauth2", scopes: [] }];
 
 const TOOL_DEFINITIONS = [
@@ -67,13 +66,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 function textResult(value: unknown) {
   return { content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value };
-}
-function authenticationRequiredResult() {
-  return {
-    content: [{ type: "text", text: "Connect an Auracle account to use this tool." }],
-    isError: true,
-    _meta: { "mcp/www_authenticate": [AUTH_CHALLENGE] }
-  };
 }
 async function getProfile(principal: McpPrincipal) {
   const admin = createAdminClient();
@@ -202,7 +194,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
     if (toolName !== "auracle_discover" && toolName !== "get_profile") {
       return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
-    if (!principal) return rpcResult(id, authenticationRequiredResult(), protocolVersion);
+    if (!principal) return rpcResult(id, buildMcpAuthenticationRequiredResult(), protocolVersion);
     try {
       if (toolName === "get_profile") return rpcResult(id, await getProfile(principal), protocolVersion);
       const result = await discover(principal, isRecord(params.arguments) ? params.arguments : {});
