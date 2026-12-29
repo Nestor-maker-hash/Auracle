@@ -88,16 +88,16 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
 
   const externalMatches = external.results.flatMap((result) => result.people.map((person) => ({
     kind: "external_lead",
-    displayName: person.displayName,
-    description: person.description,
+    displayName: person.identity.displayName ?? 'Unnamed external lead',
+    description: person.identity.biography,
     capabilities: person.capabilities,
-    profileUrl: person.attribution.sourceUrl,
+    profileUrl: person.sourceIdentity.profileUrl,
     source: person.attribution.source,
     evidence: person.evidence.map((item) => ({
       claim: item.claim, kind: item.kind, epistemicStatus: item.epistemicStatus, observedAt: item.observedAt,
     })),
     freshness: person.attribution.freshness,
-    identityConfidence: person.identityConfidence,
+    identityConfidence: person.identity.identityConfidence,
     contactPermission: "unknown; review source-specific terms and permission before contacting",
     warnings: result.warnings,
   }))).slice(0, limit);
