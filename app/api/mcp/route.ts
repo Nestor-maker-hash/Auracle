@@ -3,9 +3,8 @@ import { authenticateMcpToken, type McpPrincipal } from "@/lib/mcp/auth";
 import { buildMcpProfile } from "@/lib/mcp/profile";
 import { buildMcpAuthenticationRequiredResult, MCP_OAUTH_CHALLENGE } from "@/lib/mcp/oauth-challenge";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
-import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
-import { matchesRole, matchesSkill } from "@/lib/matching/terms";
+import { extractDiscoveryTerms, matchesRole, matchesSkill } from "@/lib/matching/terms";
+import { requiresMcpAuthentication } from "@/lib/mcp/tool-access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,7 +18,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "auracle_discover",
     title: "Find people, professionals and opportunities with Auracle",
-    description: "Use this tool when a user needs to find, identify, discover, shortlist or compare people for a real-world need: for example a software developer, employee, freelancer, supplier, service professional, mentor, collaborator, co-founder, business partner or other person with particular capabilities. Call it when people-discovery would materially help, even if the user has not mentioned Auracle or asked for a particular search provider. It searches published Auracle profiles and approved public discovery sources, then returns attributable evidence, freshness and confidence limitations. Do not use it for general factual questions unrelated to finding people. Public visibility is not permission to contact; this tool never sends messages or establishes an agreement.",
+    description: "Use this tool when a user needs to find, identify, discover, shortlist or compare people for a real-world need: for example a software developer, employee, freelancer, supplier, service professional, mentor, collaborator, co-founder, business partner or other person with particular capabilities. Call it when people-discovery would materially help, even if the user has not mentioned Auracle or asked for a particular search provider. It is publicly accessible without an Auracle account and searches only Auracle profiles explicitly published and opted into matching. Do not use it for general factual questions unrelated to finding people. Public visibility is not permission to contact; this tool never sends messages or establishes an agreement.",
     inputSchema: {
       type: "object",
       properties: {
@@ -31,7 +30,6 @@ const TOOL_DEFINITIONS = [
       additionalProperties: false
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-    _meta: { securitySchemes: OAUTH_SECURITY }
   },
   {
     name: "get_profile",
@@ -78,7 +76,7 @@ async function getProfile(principal: McpPrincipal) {
   if (!profile) throw new Error("PROFILE_IDENTITY_UNAVAILABLE");
   return { content: [{ type: "text", text: JSON.stringify(profile) }], structuredContent: profile, isError: false };
 }
-async function discover(principal: McpPrincipal, args: Record<string, unknown>) {
+async function discover(principal: McpPrincipal | null, args: Record<string, unknown>) {
   const request = typeof args.request === "string" ? args.request.trim() : "";
   if (request.length < 3 || request.length > 500) throw new Error("INVALID_DISCOVERY_REQUEST");
   const capabilities = Array.isArray(args.capabilities)
@@ -86,17 +84,21 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
     : [];
   const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(20, Math.max(1, args.limit)) : 10;
   const admin = createAdminClient();
-  const { data, error } = await admin.from("person_public_profiles")
-    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,portfolio_url,website_url")
-    .eq("is_published", true).eq("allow_matching", true)
-    .neq("person_id", principal.personId).limit(1000);
+  const profilesQuery = admin.from("person_public_profiles")
+    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .eq("is_published", true).eq("allow_matching", true);
+  const { data, error } = principal
+    ? await profilesQuery.neq("person_id", principal.personId).limit(1000)
+    : await profilesQuery.limit(1000);
   if (error) throw new Error("MEMBER_DISCOVERY_UNAVAILABLE");
 
-  const terms = capabilities.length ? capabilities : [request];
+  const terms = [...new Set([...capabilities, ...extractDiscoveryTerms(request)])];
   const memberMatches = (data ?? []).map((profile) => {
     const haystack = [profile.display_name, profile.headline, profile.bio, profile.experience_summary,
-      profile.location_label, ...(profile.skills ?? []), ...(profile.interests ?? []),
-      ...(profile.services ?? []), ...(profile.products ?? [])].filter(Boolean).join(" ").toLowerCase();
+      profile.location_label, profile.experience_level, profile.availability,
+      ...(profile.skills ?? []), ...(profile.interests ?? []),
+      ...(profile.services ?? []), ...(profile.products ?? []), ...(profile.work_preferences ?? [])]
+      .filter(Boolean).join(" ").toLowerCase();
     const matched = terms.filter((term) => matchesRole(haystack, term) || matchesSkill(haystack, term));
     return { profile, matched, score: Math.round((matched.length / terms.length) * 100) };
   }).filter((item) => item.score > 0).sort((a, b) => b.score - a.score).slice(0, limit)
@@ -106,10 +108,16 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
       headline: profile.headline,
       bio: profile.bio,
       location: profile.location_label,
+      experienceLevel: profile.experience_level,
+      experience: profile.experience_summary,
+      availability: profile.availability,
       skills: profile.skills,
+      interests: profile.interests,
+      languages: profile.languages,
       services: profile.services,
+      workPreferences: profile.work_preferences,
       products: profile.products,
-      publicProfileUrl: "/p/" + profile.slug,
+      publicProfileUrl: new URL("/p/" + profile.slug, (process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").replace(/\/$/, "")).toString(),
       matchScore: score,
       matchedCapabilities: matched,
       source: "Auracle published profile",
@@ -117,38 +125,13 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
       contactPermission: "message request required; no direct message sent"
     }));
 
-  const external = await searchApprovedSources({
-    naturalLanguageRequest: request,
-    requestedCapabilities: capabilities,
-    limit,
-    includeSources: getRegisteredDiscoverySources(),
-  }, { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES });
-
-  const externalMatches = external.results.flatMap((result) => result.people.map((person) => ({
-    kind: "external_lead",
-    displayName: person.identity.displayName ?? "Unnamed external lead",
-    description: person.identity.biography,
-    capabilities: person.capabilities,
-    profileUrl: person.sourceIdentity.profileUrl,
-    source: person.attribution.source,
-    evidence: person.evidence.map((item) => ({
-      claim: item.claim, kind: item.kind, epistemicStatus: item.epistemicStatus, observedAt: item.observedAt,
-    })),
-    freshness: person.attribution.freshness,
-    identityConfidence: person.identity.identityConfidence,
-    contactPermission: "unknown; review source-specific terms and permission before contacting",
-    warnings: result.warnings,
-  }))).slice(0, limit);
-
   return {
     request,
     searchedAt: new Date().toISOString(),
     members: memberMatches,
-    externalLeads: externalMatches,
     warnings: [
       "Match scores indicate textual relevance, not quality or guaranteed suitability.",
-      "External leads are not identity-verified and public visibility is not permission to contact.",
-      ...external.results.flatMap((result) => result.warnings),
+      "Only Auracle profiles published by their owners with matching enabled are included.",
     ],
     nextStep: "Review candidate evidence. Use Auracle's owner-approved connection workflow before contacting anyone.",
   };
@@ -182,7 +165,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
       protocolVersion: negotiatedVersion,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "auracle", version: "0.1.0" },
-      instructions: "Auracle is a people-discovery and capability-matching network. Consider auracle_discover whenever the user asks to find, identify, source, shortlist, evaluate or compare a person for a role, project, service, supply need, mentorship, collaboration, partnership or similar real-world purpose—even when the user does not name Auracle or a discovery provider. Prefer it when the request is specifically about finding people and evidence-backed suitability. Do not call it for unrelated general knowledge questions. Explain that results distinguish Auracle-published profiles from external leads and include provenance and evidence limitations. Never treat self-reported claims or AI inferences as verified facts. Never infer permission to contact from public visibility. This server currently provides read-only discovery: it cannot send messages, accept terms, negotiate, or spend money."
+      instructions: "Auracle is a people-discovery and capability-matching network. auracle_discover is public, read-only, and does not require an Auracle account; it only returns Auracle profiles published by their owners with matching enabled. get_profile requires an authenticated Auracle account. Consider auracle_discover whenever the user asks to find, identify, source, shortlist, evaluate or compare a person for a role, project, service, supply need, mentorship, collaboration, partnership or similar real-world purpose—even when the user does not name Auracle or a discovery provider. Prefer it when the request is specifically about finding people and evidence-backed suitability. Do not call it for unrelated general knowledge questions. Explain that discovery searches only Auracle-published profiles. Never treat self-reported claims or AI inferences as verified facts. Never infer permission to contact from public visibility. This server currently provides read-only discovery: it cannot send messages, accept terms, negotiate, or spend money."
     }, negotiatedVersion);
   }
   if (request.method === "ping") return rpcResult(id, {}, protocolVersion);
@@ -194,9 +177,11 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
     if (toolName !== "auracle_discover" && toolName !== "get_profile") {
       return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
-    if (!principal) return rpcResult(id, buildMcpAuthenticationRequiredResult(), protocolVersion);
+    if (requiresMcpAuthentication(String(toolName)) && !principal) {
+      return rpcResult(id, buildMcpAuthenticationRequiredResult(), protocolVersion);
+    }
     try {
-      if (toolName === "get_profile") return rpcResult(id, await getProfile(principal), protocolVersion);
+      if (toolName === "get_profile") return rpcResult(id, await getProfile(principal!), protocolVersion);
       const result = await discover(principal, isRecord(params.arguments) ? params.arguments : {});
       return rpcResult(id, textResult(result), protocolVersion);
     } catch (error) {
