@@ -21,7 +21,8 @@ test("extracts role, skills and work preferences from a recruiting request", () 
   const terms = extractDiscoveryTerms(
     "Find beginner-friendly software developers willing to learn Next.js and TypeScript. Remote, part-time, around 10 hours per week.",
   );
-  assert.ok(terms.includes("software developer"));
+  assert.ok(terms.includes("software developers"));
+  assert.equal(matchesRole("Software Developer", "software developers"), true);
   assert.ok(terms.includes("next"));
   assert.ok(terms.includes("js"));
   assert.ok(terms.includes("typescript"));
