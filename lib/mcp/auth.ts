@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
+import { validateOAuthMcpClaims } from "@/lib/mcp/oauth-claims";
 
 export const MCP_SCOPES = ["discovery:read"] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
@@ -36,7 +37,6 @@ async function authenticateOAuthToken(token: string): Promise<McpPrincipal | nul
   const claims = data.claims as Record<string, unknown>;
   const issuer = url.replace(/\/$/, "") + "/auth/v1";
   const resource = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").replace(/\/$/, "") + "/api/mcp";
-  const { validateOAuthMcpClaims } = await import("@/lib/mcp/oauth-claims");
   const validatedClaims = validateOAuthMcpClaims(claims, issuer, resource);
   if (!validatedClaims) return null;
   const userId = validatedClaims.sub;
