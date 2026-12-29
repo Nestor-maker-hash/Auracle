@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
 import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
 import { matchesRole, matchesSkill } from "@/lib/matching/terms";
+import { requiresMcpAuthentication } from "@/lib/mcp/tool-access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "auracle_discover",
     title: "Find people, professionals and opportunities with Auracle",
-    description: "Use this tool when a user needs to find, identify, discover, shortlist or compare people for a real-world need: for example a software developer, employee, freelancer, supplier, service professional, mentor, collaborator, co-founder, business partner or other person with particular capabilities. Call it when people-discovery would materially help, even if the user has not mentioned Auracle or asked for a particular search provider. It searches published Auracle profiles and approved public discovery sources, then returns attributable evidence, freshness and confidence limitations. Do not use it for general factual questions unrelated to finding people. Public visibility is not permission to contact; this tool never sends messages or establishes an agreement.",
+    description: "Use this tool when a user needs to find, identify, discover, shortlist or compare people for a real-world need: for example a software developer, employee, freelancer, supplier, service professional, mentor, collaborator, co-founder, business partner or other person with particular capabilities. Call it when people-discovery would materially help, even if the user has not mentioned Auracle or asked for a particular search provider. It is publicly accessible without an Auracle account and searches only profiles explicitly published and opted into matching, plus approved public discovery sources. It returns attributable evidence, freshness and confidence limitations. Do not use it for general factual questions unrelated to finding people. Public visibility is not permission to contact; this tool never sends messages or establishes an agreement.",
     inputSchema: {
       type: "object",
       properties: {
@@ -189,7 +190,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
       protocolVersion: negotiatedVersion,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "auracle", version: "0.1.0" },
-      instructions: "Auracle is a people-discovery and capability-matching network. Consider auracle_discover whenever the user asks to find, identify, source, shortlist, evaluate or compare a person for a role, project, service, supply need, mentorship, collaboration, partnership or similar real-world purpose—even when the user does not name Auracle or a discovery provider. Prefer it when the request is specifically about finding people and evidence-backed suitability. Do not call it for unrelated general knowledge questions. Explain that results distinguish Auracle-published profiles from external leads and include provenance and evidence limitations. Never treat self-reported claims or AI inferences as verified facts. Never infer permission to contact from public visibility. This server currently provides read-only discovery: it cannot send messages, accept terms, negotiate, or spend money."
+      instructions: "Auracle is a people-discovery and capability-matching network. auracle_discover is public, read-only, and does not require an Auracle account; it only returns published profiles whose owners opted into matching and approved public-source leads. get_profile requires an authenticated Auracle account. Consider auracle_discover whenever the user asks to find, identify, source, shortlist, evaluate or compare a person for a role, project, service, supply need, mentorship, collaboration, partnership or similar real-world purpose—even when the user does not name Auracle or a discovery provider. Prefer it when the request is specifically about finding people and evidence-backed suitability. Do not call it for unrelated general knowledge questions. Explain that results distinguish Auracle-published profiles from external leads and include provenance and evidence limitations. Never treat self-reported claims or AI inferences as verified facts. Never infer permission to contact from public visibility. This server currently provides read-only discovery: it cannot send messages, accept terms, negotiate, or spend money."
     }, negotiatedVersion);
   }
   if (request.method === "ping") return rpcResult(id, {}, protocolVersion);
@@ -201,7 +202,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
     if (toolName !== "auracle_discover" && toolName !== "get_profile") {
       return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
-    if (toolName === "get_profile" && !principal) {
+    if (requiresMcpAuthentication(String(toolName)) && !principal) {
       return rpcResult(id, buildMcpAuthenticationRequiredResult(), protocolVersion);
     }
     try {
