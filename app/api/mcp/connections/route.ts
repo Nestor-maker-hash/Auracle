@@ -37,9 +37,15 @@ export async function POST(request: NextRequest) {
   if (!scopes.includes("discovery:read")) scopes.unshift("discovery:read");
   if (scopes.length > MCP_SCOPES.length) return NextResponse.json({ error: "Invalid scopes." }, { status: 400 });
 
+  const admin = createAdminClient();
+  const { count, error: countError } = await admin.from("mcp_agent_tokens")
+    .select("id", { count: "exact", head: true })
+    .eq("person_id", personId).is("revoked_at", null).gt("expires_at", new Date().toISOString());
+  if (countError) return NextResponse.json({ error: "Unable to verify active connection limit." }, { status: 500 });
+  if ((count ?? 0) >= 10) return NextResponse.json({ error: "You can have at most 10 active agent connections. Revoke one before creating another." }, { status: 409 });
+
   const { token, prefix } = createMcpToken();
   const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
-  const admin = createAdminClient();
   const { data, error } = await admin.from("mcp_agent_tokens").insert({
     person_id: personId, name, token_prefix: prefix, token_hash: hashMcpToken(token), scopes, expires_at: expiresAt,
   }).select("id,name,token_prefix,scopes,created_at,expires_at").single();
