@@ -31,7 +31,6 @@ const TOOL_DEFINITIONS = [
       additionalProperties: false
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-    _meta: { securitySchemes: OAUTH_SECURITY }
   },
   {
     name: "get_profile",
@@ -78,7 +77,7 @@ async function getProfile(principal: McpPrincipal) {
   if (!profile) throw new Error("PROFILE_IDENTITY_UNAVAILABLE");
   return { content: [{ type: "text", text: JSON.stringify(profile) }], structuredContent: profile, isError: false };
 }
-async function discover(principal: McpPrincipal, args: Record<string, unknown>) {
+async function discover(principal: McpPrincipal | null, args: Record<string, unknown>) {
   const request = typeof args.request === "string" ? args.request.trim() : "";
   if (request.length < 3 || request.length > 500) throw new Error("INVALID_DISCOVERY_REQUEST");
   const capabilities = Array.isArray(args.capabilities)
@@ -86,10 +85,12 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
     : [];
   const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(20, Math.max(1, args.limit)) : 10;
   const admin = createAdminClient();
-  const { data, error } = await admin.from("person_public_profiles")
-    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,portfolio_url,website_url")
-    .eq("is_published", true).eq("allow_matching", true)
-    .neq("person_id", principal.personId).limit(1000);
+  const profilesQuery = admin.from("person_public_profiles")
+    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .eq("is_published", true).eq("allow_matching", true);
+  const { data, error } = principal
+    ? await profilesQuery.neq("person_id", principal.personId).limit(1000)
+    : await profilesQuery.limit(1000);
   if (error) throw new Error("MEMBER_DISCOVERY_UNAVAILABLE");
 
   const terms = capabilities.length ? capabilities : [request];
@@ -106,10 +107,16 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
       headline: profile.headline,
       bio: profile.bio,
       location: profile.location_label,
+      experienceLevel: profile.experience_level,
+      experience: profile.experience_summary,
+      availability: profile.availability,
       skills: profile.skills,
+      interests: profile.interests,
+      languages: profile.languages,
       services: profile.services,
+      workPreferences: profile.work_preferences,
       products: profile.products,
-      publicProfileUrl: "/p/" + profile.slug,
+      publicProfileUrl: new URL("/p/" + profile.slug, (process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").replace(/\/$/, "")).toString(),
       matchScore: score,
       matchedCapabilities: matched,
       source: "Auracle published profile",
@@ -194,9 +201,11 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
     if (toolName !== "auracle_discover" && toolName !== "get_profile") {
       return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
-    if (!principal) return rpcResult(id, buildMcpAuthenticationRequiredResult(), protocolVersion);
+    if (toolName === "get_profile" && !principal) {
+      return rpcResult(id, buildMcpAuthenticationRequiredResult(), protocolVersion);
+    }
     try {
-      if (toolName === "get_profile") return rpcResult(id, await getProfile(principal), protocolVersion);
+      if (toolName === "get_profile") return rpcResult(id, await getProfile(principal!), protocolVersion);
       const result = await discover(principal, isRecord(params.arguments) ? params.arguments : {});
       return rpcResult(id, textResult(result), protocolVersion);
     } catch (error) {
