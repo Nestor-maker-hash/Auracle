@@ -29,12 +29,12 @@ export function validateOAuthMcpClaims(
     || typeof expiresAt !== "number"
     || !Number.isFinite(expiresAt)
     || expiresAt <= nowSeconds
-    || (typeof notBefore === "number" && (!Number.isFinite(notBefore) || notBefore > nowSeconds))
+    || (notBefore !== undefined && (typeof notBefore !== "number" || !Number.isFinite(notBefore) || notBefore > nowSeconds))
     || claims.role !== "authenticated"
     || typeof subject !== "string"
-    || subject.length === 0
+    || subject.trim().length === 0
     || typeof clientId !== "string"
-    || clientId.length === 0
+    || clientId.trim().length === 0
     || clientId.length > 512
   ) {
     return null;
