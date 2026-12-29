@@ -95,8 +95,10 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
   const terms = [...new Set([...capabilities, ...extractDiscoveryTerms(request)])];
   const memberMatches = (data ?? []).map((profile) => {
     const haystack = [profile.display_name, profile.headline, profile.bio, profile.experience_summary,
-      profile.location_label, ...(profile.skills ?? []), ...(profile.interests ?? []),
-      ...(profile.services ?? []), ...(profile.products ?? [])].filter(Boolean).join(" ").toLowerCase();
+      profile.location_label, profile.experience_level, profile.availability,
+      ...(profile.skills ?? []), ...(profile.interests ?? []),
+      ...(profile.services ?? []), ...(profile.products ?? []), ...(profile.work_preferences ?? [])]
+      .filter(Boolean).join(" ").toLowerCase();
     const matched = terms.filter((term) => matchesRole(haystack, term) || matchesSkill(haystack, term));
     return { profile, matched, score: Math.round((matched.length / terms.length) * 100) };
   }).filter((item) => item.score > 0).sort((a, b) => b.score - a.score).slice(0, limit)
