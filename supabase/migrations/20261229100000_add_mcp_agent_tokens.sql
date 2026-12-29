@@ -1,7 +1,7 @@
 -- External MCP agent credentials. Tokens are shown once and stored only as SHA-256 hashes.
 create table if not exists public.mcp_agent_tokens (
   id uuid primary key default gen_random_uuid(),
-  person_id uuid not null references public.person_accounts(person_id) on delete cascade,
+  person_id uuid not null references public.people(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 80),
   token_prefix text not null unique,
   token_hash text not null unique,
