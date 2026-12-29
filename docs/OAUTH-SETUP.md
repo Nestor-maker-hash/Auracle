@@ -7,6 +7,9 @@ This checklist is for the active Auracle Supabase project `vqtrfnkmblgdstchxnpz`
 - OAuth consent UI at `/oauth/consent`.
 - Consent decision handler at `/api/oauth/decision`.
 - MCP protected-resource metadata at `/.well-known/oauth-protected-resource`.
+- MCP initialization and tool listing are available without a token so clients can discover the protected tools.
+- Protected tool descriptors advertise per-tool OAuth security metadata; missing credentials return the OpenAI `mcp/www_authenticate` tool-result metadata and invalid credentials receive an HTTP 401 Bearer challenge.
+- Authenticated `get_profile` returns the stable opaque `people.id` for the connected account, with the display name only when available.
 - OAuth access-token validation checks the Supabase issuer, expiry, exact MCP audience, authenticated role, user identity and an enabled client ID in `public.mcp_oauth_clients`.
 - Personal Auracle bearer tokens remain supported for controlled development.
 
@@ -42,7 +45,7 @@ set name = excluded.name, enabled = true, updated_at = now();
 - Do not add messaging or negotiation scopes until a separate durable owner-approved workflow is implemented.
 - Never use the Supabase service-role key to validate an end-user OAuth session.
 - Do not remove the personal-token fallback until OAuth has been proven end-to-end in a preview deployment.
-- Test issuer, audience, expiry, client allowlist, revocation, and refresh behavior before public submission.
+- Test issuer, audience, expiry, client allowlist, revocation, refresh behavior, anonymous initialize/tool listing, tool-level OAuth linking errors, and stable `get_profile` identity before public submission.
 
 References:
 - https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication
