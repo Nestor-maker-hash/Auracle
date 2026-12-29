@@ -28,11 +28,11 @@ const TOOL_DEFINITIONS = [{
 type JsonRpcId = string | number;
 type RpcRequest = { jsonrpc: "2.0"; id?: JsonRpcId; method: string; params?: Record<string, unknown> };
 
-function rpcResult(id: JsonRpcId, result: unknown) {
-  return NextResponse.json({ jsonrpc: "2.0", id, result }, { headers: { "MCP-Protocol-Version": PROTOCOL_VERSION } });
+function rpcResult(id: JsonRpcId, result: unknown, protocolVersion = PROTOCOL_VERSION) {
+  return NextResponse.json({ jsonrpc: "2.0", id, result }, { headers: { "MCP-Protocol-Version": protocolVersion } });
 }
-function rpcError(id: JsonRpcId | null, code: number, message: string) {
-  return NextResponse.json({ jsonrpc: "2.0", id, error: { code, message } }, { headers: { "MCP-Protocol-Version": PROTOCOL_VERSION } });
+function rpcError(id: JsonRpcId | null, code: number, message: string, protocolVersion = PROTOCOL_VERSION) {
+  return NextResponse.json({ jsonrpc: "2.0", id, error: { code, message } }, { headers: { "MCP-Protocol-Version": protocolVersion } });
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -121,6 +121,8 @@ async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader:
     return rpcError(null, -32600, "Invalid Request");
   }
   const request = body as unknown as RpcRequest;
+  const supported = ["2025-11-25", "2025-06-18", "2024-11-05"];
+  const protocolVersion = supported.includes(protocolHeader ?? "") ? protocolHeader! : PROTOCOL_VERSION;
   const hasId = typeof request.id === "string" || typeof request.id === "number";
   if (request.method === "notifications/initialized" || request.method.startsWith("notifications/")) {
     return new Response(null, { status: 202 });
@@ -134,32 +136,32 @@ async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader:
   if (request.method === "initialize") {
     const requested = isRecord(request.params) && typeof request.params.protocolVersion === "string"
       ? request.params.protocolVersion : PROTOCOL_VERSION;
-    const supported = ["2025-11-25", "2025-06-18", "2024-11-05"];
+    const negotiatedVersion = supported.includes(requested) ? requested : PROTOCOL_VERSION;
     return rpcResult(id, {
-      protocolVersion: supported.includes(requested) ? requested : PROTOCOL_VERSION,
+      protocolVersion: negotiatedVersion,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "auracle", version: "0.1.0" },
       instructions: "Auracle provides evidence-aware people discovery. Never infer contact permission from public visibility. This connection currently has read-only discovery access; it cannot send messages or negotiate."
-    });
+    }, negotiatedVersion);
   }
-  if (request.method === "ping") return rpcResult(id, {});
+  if (request.method === "ping") return rpcResult(id, {}, protocolVersion);
   if (request.method === "tools/list") {
-    return rpcResult(id, { tools: TOOL_DEFINITIONS });
+    return rpcResult(id, { tools: TOOL_DEFINITIONS }, protocolVersion);
   }
   if (request.method === "tools/call") {
     const params = isRecord(request.params) ? request.params : {};
     if (params.name !== "auracle_discover") {
-      return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true });
+      return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
     try {
       const result = await discover(principal, isRecord(params.arguments) ? params.arguments : {});
-      return rpcResult(id, textResult(result));
+      return rpcResult(id, textResult(result), protocolVersion);
     } catch (error) {
       const message = error instanceof Error ? error.message : "DISCOVERY_FAILED";
-      return rpcResult(id, { content: [{ type: "text", text: message }], isError: true });
+      return rpcResult(id, { content: [{ type: "text", text: message }], isError: true }, protocolVersion);
     }
   }
-  return rpcError(id, -32601, "Method not found");
+  return rpcError(id, -32601, "Method not found", protocolVersion);
 }
 
 export async function POST(request: NextRequest) {
