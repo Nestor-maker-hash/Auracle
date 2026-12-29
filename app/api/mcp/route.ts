@@ -3,7 +3,7 @@ import { authenticateMcpToken, type McpPrincipal } from "@/lib/mcp/auth";
 import { buildMcpProfile } from "@/lib/mcp/profile";
 import { buildMcpAuthenticationRequiredResult, MCP_OAUTH_CHALLENGE } from "@/lib/mcp/oauth-challenge";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { matchesRole, matchesSkill } from "@/lib/matching/terms";
+import { extractDiscoveryTerms, matchesRole, matchesSkill } from "@/lib/matching/terms";
 import { requiresMcpAuthentication } from "@/lib/mcp/tool-access";
 
 export const dynamic = "force-dynamic";
@@ -92,7 +92,7 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
     : await profilesQuery.limit(1000);
   if (error) throw new Error("MEMBER_DISCOVERY_UNAVAILABLE");
 
-  const terms = capabilities.length ? capabilities : [request];
+  const terms = [...new Set([...capabilities, ...extractDiscoveryTerms(request)])];
   const memberMatches = (data ?? []).map((profile) => {
     const haystack = [profile.display_name, profile.headline, profile.bio, profile.experience_summary,
       profile.location_label, ...(profile.skills ?? []), ...(profile.interests ?? []),
