@@ -1,0 +1,191 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { authenticateMcpToken, type McpPrincipal } from "@/lib/mcp/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
+import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
+import { matchesRole, matchesSkill } from "@/lib/matching/terms";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const PROTOCOL_VERSION = "2025-11-25";
+const MAX_BODY_BYTES = 64 * 1024;
+const TOOL_DEFINITIONS = [{
+  name: "auracle_discover",
+  description: "Discover people and capabilities relevant to a user's request. Searches published Auracle member profiles and approved public sources. Results include source, evidence limitations and confidence; external leads are not verified identities and do not imply permission to contact.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      request: { type: "string", minLength: 3, maxLength: 500, description: "Natural-language description of who or what the user needs." },
+      capabilities: { type: "array", items: { type: "string", minLength: 2, maxLength: 80 }, maxItems: 8 },
+      limit: { type: "integer", minimum: 1, maximum: 20, default: 10 }
+    },
+    required: ["request"],
+    additionalProperties: false
+  }
+}];
+
+type JsonRpcId = string | number;
+type RpcRequest = { jsonrpc: "2.0"; id?: JsonRpcId; method: string; params?: Record<string, unknown> };
+
+function rpcResult(id: JsonRpcId, result: unknown) {
+  return NextResponse.json({ jsonrpc: "2.0", id, result }, { headers: { "MCP-Protocol-Version": PROTOCOL_VERSION } });
+}
+function rpcError(id: JsonRpcId | null, code: number, message: string) {
+  return NextResponse.json({ jsonrpc: "2.0", id, error: { code, message } }, { headers: { "MCP-Protocol-Version": PROTOCOL_VERSION } });
+}
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+function textResult(value: unknown) {
+  return { content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value };
+}
+async function discover(principal: McpPrincipal, args: Record<string, unknown>) {
+  const request = typeof args.request === "string" ? args.request.trim() : "";
+  if (request.length < 3 || request.length > 500) throw new Error("INVALID_DISCOVERY_REQUEST");
+  const capabilities = Array.isArray(args.capabilities)
+    ? args.capabilities.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean).slice(0, 8)
+    : [];
+  const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(20, Math.max(1, args.limit)) : 10;
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("person_public_profiles")
+    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,skills,interests,services,products,portfolio_url,website_url")
+    .eq("is_published", true).eq("allow_matching", true)
+    .neq("person_id", principal.personId).limit(1000);
+  if (error) throw new Error("MEMBER_DISCOVERY_UNAVAILABLE");
+
+  const terms = capabilities.length ? capabilities : [request];
+  const memberMatches = (data ?? []).map((profile) => {
+    const haystack = [profile.display_name, profile.headline, profile.bio, profile.experience_summary,
+      profile.location_label, ...(profile.skills ?? []), ...(profile.interests ?? []),
+      ...(profile.services ?? []), ...(profile.products ?? [])].filter(Boolean).join(" ").toLowerCase();
+    const matched = terms.filter((term) => matchesRole(haystack, term) || matchesSkill(haystack, term));
+    return { profile, matched, score: Math.round((matched.length / terms.length) * 100) };
+  }).filter((item) => item.score > 0).sort((a, b) => b.score - a.score).slice(0, limit)
+    .map(({ profile, matched, score }) => ({
+      kind: "auracle_member",
+      displayName: profile.display_name,
+      headline: profile.headline,
+      bio: profile.bio,
+      location: profile.location_label,
+      skills: profile.skills,
+      services: profile.services,
+      products: profile.products,
+      publicProfileUrl: "/p/" + profile.slug,
+      matchScore: score,
+      matchedCapabilities: matched,
+      source: "Auracle published profile",
+      identityConfidence: "member_profile",
+      contactPermission: "message request required; no direct message sent"
+    }));
+
+  const external = await searchApprovedSources({
+    naturalLanguageRequest: request,
+    requestedCapabilities: capabilities,
+    limit,
+    includeSources: getRegisteredDiscoverySources(),
+  }, { approvedSources: APPROVED_EXTERNAL_DISCOVERY_SOURCES });
+
+  const externalMatches = external.results.flatMap((result) => result.people.map((person) => ({
+    kind: "external_lead",
+    displayName: person.displayName,
+    description: person.description,
+    capabilities: person.capabilities,
+    profileUrl: person.attribution.sourceUrl,
+    source: person.attribution.source,
+    evidence: person.evidence.map((item) => ({
+      claim: item.claim, kind: item.kind, epistemicStatus: item.epistemicStatus, observedAt: item.observedAt,
+    })),
+    freshness: person.attribution.freshness,
+    identityConfidence: person.identityConfidence,
+    contactPermission: "unknown; review source-specific terms and permission before contacting",
+    warnings: result.warnings,
+  }))).slice(0, limit);
+
+  return {
+    request,
+    searchedAt: new Date().toISOString(),
+    members: memberMatches,
+    externalLeads: externalMatches,
+    warnings: [
+      "Match scores indicate textual relevance, not quality or guaranteed suitability.",
+      "External leads are not identity-verified and public visibility is not permission to contact.",
+      ...external.results.flatMap((result) => result.warnings),
+    ],
+    nextStep: "Review candidate evidence. Use Auracle's owner-approved connection workflow before contacting anyone.",
+  };
+}
+
+async function handleRpc(principal: McpPrincipal, body: unknown) {
+  if (!isRecord(body) || body.jsonrpc !== "2.0" || typeof body.method !== "string") {
+    return rpcError(null, -32600, "Invalid Request");
+  }
+  const request = body as unknown as RpcRequest;
+  const hasId = typeof request.id === "string" || typeof request.id === "number";
+  if (request.method === "notifications/initialized" || request.method.startsWith("notifications/")) {
+    return new Response(null, { status: 202 });
+  }
+  if (!hasId) return rpcError(null, -32600, "Request id is required");
+  const id = request.id as JsonRpcId;
+
+  if (request.method === "initialize") {
+    const requested = isRecord(request.params) && typeof request.params.protocolVersion === "string"
+      ? request.params.protocolVersion : PROTOCOL_VERSION;
+    const supported = ["2025-11-25", "2025-06-18", "2024-11-05"];
+    return rpcResult(id, {
+      protocolVersion: supported.includes(requested) ? requested : PROTOCOL_VERSION,
+      capabilities: { tools: { listChanged: false } },
+      serverInfo: { name: "auracle", version: "0.1.0" },
+      instructions: "Auracle provides evidence-aware people discovery. Never infer contact permission from public visibility. This connection currently has read-only discovery access; it cannot send messages or negotiate."
+    });
+  }
+  if (request.method === "ping") return rpcResult(id, {});
+  if (request.method === "tools/list") {
+    return rpcResult(id, { tools: TOOL_DEFINITIONS });
+  }
+  if (request.method === "tools/call") {
+    const params = isRecord(request.params) ? request.params : {};
+    if (params.name !== "auracle_discover") {
+      return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true });
+    }
+    try {
+      const result = await discover(principal, isRecord(params.arguments) ? params.arguments : {});
+      return rpcResult(id, textResult(result));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "DISCOVERY_FAILED";
+      return rpcResult(id, { content: [{ type: "text", text: message }], isError: true });
+    }
+  }
+  return rpcError(id, -32601, "Method not found");
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await authenticateMcpToken(request.headers.get("authorization"));
+  if (!auth) return NextResponse.json({ error: "A valid Auracle MCP bearer token is required." }, {
+    status: 401,
+    headers: { "WWW-Authenticate": 'Bearer realm="Auracle MCP"' },
+  });
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return NextResponse.json({ error: "MCP requests must use application/json." }, { status: 415 });
+  }
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > MAX_BODY_BYTES) return NextResponse.json({ error: "Request body too large." }, { status: 413 });
+  let body: unknown;
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return NextResponse.json({ error: "Request body too large." }, { status: 413 });
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON-RPC body." }, { status: 400 });
+  }
+  return handleRpc(auth, body);
+}
+
+export async function GET() {
+  return NextResponse.json({ error: "This stateless MCP endpoint supports JSON-RPC over POST only." }, { status: 405, headers: { Allow: "POST" } });
+}
+
+export async function DELETE() {
+  return new Response(null, { status: 405, headers: { Allow: "POST" } });
+}
