@@ -6,8 +6,15 @@ const ROLE_GROUPS: string[][] = [
   ["plumber", "plumbing contractor"],
 ];
 
+const QUERY_STOP_WORDS = new Set([
+  "a", "an", "and", "are", "around", "be", "for", "find", "get", "i", "in",
+  "is", "me", "of", "on", "or", "please", "someone", "that", "the", "there",
+  "to", "who", "with", "looking", "willing", "learn", "seeking", "need",
+  "want", "hours", "hour", "per", "week", "weeks", "part", "time",
+]);
+
 export function normalizeMatchText(value: string): string {
-  return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9+#]+/g, " ").trim().replace(/\s+/g, " ");
+  return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9+#]+/g, " ").trim().replace(/\\s+/g, " ");
 }
 
 function containsPhrase(haystack: string, phrase: string): boolean {
@@ -29,4 +36,28 @@ export function matchesRole(candidateText: string, requestedRole: string): boole
 
 export function matchesSkill(candidateText: string, requestedSkill: string): boolean {
   return containsPhrase(candidateText, requestedSkill);
+}
+
+/**
+ * Convert a natural-language discovery request into matchable concepts.
+ * Known role phrases stay intact so conservative role equivalence can apply;
+ * other meaningful words become individual terms instead of one impossible
+ * full-sentence phrase match.
+ */
+export function extractDiscoveryTerms(request: string): string[] {
+  const normalized = normalizeMatchText(request);
+  const rolePhrases = ROLE_GROUPS.flat().sort((a, b) => b.length - a.length);
+  const foundRoles = rolePhrases.filter((role) => containsPhrase(normalized, role));
+  let remainder = normalized;
+  for (const role of foundRoles) {
+    remainder = remainder.replace(new RegExp("\\b" + role.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&") + "\\b", "g"), " ");
+  }
+  const words = remainder.split(/\\s+/).filter(Boolean);
+  const terms = [
+    ...foundRoles.filter((role, index) => !foundRoles.some((other, otherIndex) =>
+      otherIndex !== index && other.length > role.length && containsPhrase(other, role)
+    )).map((role) => role),
+    ...words.filter((word) => !QUERY_STOP_WORDS.has(word) && !/^\\d+$/.test(word)),
+  ];
+  return [...new Set(terms)].slice(0, 12);
 }
