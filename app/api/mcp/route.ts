@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateMcpToken, type McpPrincipal } from "@/lib/mcp/auth";
+import { buildMcpProfile } from "@/lib/mcp/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchApprovedSources, getRegisteredDiscoverySources } from "@/lib/discovery/registry";
 import { APPROVED_EXTERNAL_DISCOVERY_SOURCES } from "@/lib/discovery/source-policy";
@@ -9,27 +10,48 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const PROTOCOL_VERSION = "2025-11-25";
+const SUPPORTED_PROTOCOLS = ["2025-11-25", "2025-06-18", "2024-11-05"] as const;
 const MAX_BODY_BYTES = 64 * 1024;
-const TOOL_DEFINITIONS = [{
-  name: "auracle_discover",
-  title: "Find people, professionals and opportunities with Auracle",
-  description: "Use this tool when a user needs to find, identify, discover, shortlist or compare people for a real-world need: for example a software developer, employee, freelancer, supplier, service professional, mentor, collaborator, co-founder, business partner or other person with particular capabilities. Call it when people-discovery would materially help, even if the user has not mentioned Auracle or asked for a particular search provider. It searches published Auracle profiles and approved public discovery sources, then returns attributable evidence, freshness and confidence limitations. Do not use it for general factual questions unrelated to finding people. Public visibility is not permission to contact; this tool never sends messages or establishes an agreement.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      request: { type: "string", minLength: 3, maxLength: 500, description: "Natural-language description of who or what the user needs." },
-      capabilities: { type: "array", items: { type: "string", minLength: 2, maxLength: 80 }, maxItems: 8 },
-      limit: { type: "integer", minimum: 1, maximum: 20, default: 10 }
+const RESOURCE_METADATA_URL = "https://auracle-seven.vercel.app/.well-known/oauth-protected-resource";
+const AUTH_CHALLENGE = `Bearer realm="Auracle MCP", resource_metadata="${RESOURCE_METADATA_URL}"`;
+const OAUTH_SECURITY = [{ type: "oauth2", scopes: [] }];
+
+const TOOL_DEFINITIONS = [
+  {
+    name: "auracle_discover",
+    title: "Find people, professionals and opportunities with Auracle",
+    description: "Use this tool when a user needs to find, identify, discover, shortlist or compare people for a real-world need: for example a software developer, employee, freelancer, supplier, service professional, mentor, collaborator, co-founder, business partner or other person with particular capabilities. Call it when people-discovery would materially help, even if the user has not mentioned Auracle or asked for a particular search provider. It searches published Auracle profiles and approved public discovery sources, then returns attributable evidence, freshness and confidence limitations. Do not use it for general factual questions unrelated to finding people. Public visibility is not permission to contact; this tool never sends messages or establishes an agreement.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        request: { type: "string", minLength: 3, maxLength: 500, description: "Natural-language description of who or what the user needs." },
+        capabilities: { type: "array", items: { type: "string", minLength: 2, maxLength: 80 }, maxItems: 8 },
+        limit: { type: "integer", minimum: 1, maximum: 20, default: 10 }
+      },
+      required: ["request"],
+      additionalProperties: false
     },
-    required: ["request"],
-    additionalProperties: false
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    _meta: { securitySchemes: OAUTH_SECURITY }
   },
-  annotations: {
-    readOnlyHint: true,
-    destructiveHint: false,
-    openWorldHint: true
+  {
+    name: "get_profile",
+    title: "Get the connected Auracle account",
+    description: "Return the stable identity of the Auracle person represented by the credentials used for this connection. The id is an opaque, persistent person identifier. Does not accept a user-supplied identity selector.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    outputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", minLength: 1, pattern: "\\S", description: "Opaque stable Auracle person ID." },
+        name: { type: "string", description: "Display name, when available." }
+      },
+      required: ["id"],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: { securitySchemes: OAUTH_SECURITY, "openai/profile": true }
   }
-}];
+];
 
 type JsonRpcId = string | number;
 type RpcRequest = { jsonrpc: "2.0"; id?: JsonRpcId; method: string; params?: Record<string, unknown> };
@@ -45,6 +67,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 function textResult(value: unknown) {
   return { content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value };
+}
+function authenticationRequiredResult() {
+  return {
+    content: [{ type: "text", text: "Connect an Auracle account to use this tool." }],
+    isError: true,
+    _meta: { "mcp/www_authenticate": [AUTH_CHALLENGE] }
+  };
+}
+async function getProfile(principal: McpPrincipal) {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("person_public_profiles")
+    .select("display_name")
+    .eq("person_id", principal.personId)
+    .maybeSingle();
+  if (error) throw new Error("PROFILE_LOOKUP_UNAVAILABLE");
+  const profile = buildMcpProfile(principal.personId, data?.display_name);
+  if (!profile) throw new Error("PROFILE_IDENTITY_UNAVAILABLE");
+  return { content: [{ type: "text", text: JSON.stringify(profile) }], structuredContent: profile, isError: false };
 }
 async function discover(principal: McpPrincipal, args: Record<string, unknown>) {
   const request = typeof args.request === "string" ? args.request.trim() : "";
@@ -94,7 +134,7 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
 
   const externalMatches = external.results.flatMap((result) => result.people.map((person) => ({
     kind: "external_lead",
-    displayName: person.identity.displayName ?? 'Unnamed external lead',
+    displayName: person.identity.displayName ?? "Unnamed external lead",
     description: person.identity.biography,
     capabilities: person.capabilities,
     profileUrl: person.sourceIdentity.profileUrl,
@@ -122,13 +162,11 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
   };
 }
 
-async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader: string | null) {
+async function handleRpc(principal: McpPrincipal | null, body: unknown, protocolHeader: string | null) {
   if (!isRecord(body) || body.jsonrpc !== "2.0" || typeof body.method !== "string") {
     return rpcError(null, -32600, "Invalid Request");
   }
   const request = body as unknown as RpcRequest;
-  const supported = ["2025-11-25", "2025-06-18", "2024-11-05"];
-  const protocolVersion = supported.includes(protocolHeader ?? "") ? protocolHeader! : PROTOCOL_VERSION;
   const hasId = typeof request.id === "string" || typeof request.id === "number";
   if (request.method === "notifications/initialized" || request.method.startsWith("notifications/")) {
     return new Response(null, { status: 202 });
@@ -136,13 +174,18 @@ async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader:
   if (!hasId) return rpcError(null, -32600, "Request id is required");
   const id = request.id as JsonRpcId;
 
-  if (request.method !== "initialize" && !["2025-11-25", "2025-06-18", "2024-11-05"].includes(protocolHeader ?? "")) {
+  if (request.method !== "initialize" && !SUPPORTED_PROTOCOLS.includes(protocolHeader as (typeof SUPPORTED_PROTOCOLS)[number])) {
     return rpcError(id, -32600, "A supported MCP-Protocol-Version header is required.");
   }
+  const protocolVersion = SUPPORTED_PROTOCOLS.includes(protocolHeader as (typeof SUPPORTED_PROTOCOLS)[number])
+    ? protocolHeader!
+    : PROTOCOL_VERSION;
+
   if (request.method === "initialize") {
     const requested = isRecord(request.params) && typeof request.params.protocolVersion === "string"
       ? request.params.protocolVersion : PROTOCOL_VERSION;
-    const negotiatedVersion = supported.includes(requested) ? requested : PROTOCOL_VERSION;
+    const negotiatedVersion = SUPPORTED_PROTOCOLS.includes(requested as (typeof SUPPORTED_PROTOCOLS)[number])
+      ? requested : PROTOCOL_VERSION;
     return rpcResult(id, {
       protocolVersion: negotiatedVersion,
       capabilities: { tools: { listChanged: false } },
@@ -151,19 +194,21 @@ async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader:
     }, negotiatedVersion);
   }
   if (request.method === "ping") return rpcResult(id, {}, protocolVersion);
-  if (request.method === "tools/list") {
-    return rpcResult(id, { tools: TOOL_DEFINITIONS }, protocolVersion);
-  }
+  if (request.method === "tools/list") return rpcResult(id, { tools: TOOL_DEFINITIONS }, protocolVersion);
+
   if (request.method === "tools/call") {
     const params = isRecord(request.params) ? request.params : {};
-    if (params.name !== "auracle_discover") {
+    const toolName = params.name;
+    if (toolName !== "auracle_discover" && toolName !== "get_profile") {
       return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
+    if (!principal) return rpcResult(id, authenticationRequiredResult(), protocolVersion);
     try {
+      if (toolName === "get_profile") return rpcResult(id, await getProfile(principal), protocolVersion);
       const result = await discover(principal, isRecord(params.arguments) ? params.arguments : {});
       return rpcResult(id, textResult(result), protocolVersion);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "DISCOVERY_FAILED";
+      const message = error instanceof Error ? error.message : "MCP_TOOL_FAILED";
       return rpcResult(id, { content: [{ type: "text", text: message }], isError: true }, protocolVersion);
     }
   }
@@ -171,11 +216,6 @@ async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader:
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateMcpToken(request.headers.get("authorization"));
-  if (!auth) return NextResponse.json({ error: "A valid Auracle MCP bearer token is required." }, {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Bearer realm="Auracle MCP", resource_metadata="https://auracle-seven.vercel.app/.well-known/oauth-protected-resource"' },
-  });
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {
     return NextResponse.json({ error: "MCP requests must use application/json." }, { status: 415 });
@@ -190,7 +230,16 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON-RPC body." }, { status: 400 });
   }
-  return handleRpc(auth, body, request.headers.get("mcp-protocol-version"));
+
+  const authorization = request.headers.get("authorization");
+  const principal = authorization ? await authenticateMcpToken(authorization) : null;
+  if (authorization && !principal) {
+    return NextResponse.json({ error: "The supplied Auracle MCP credential is invalid, expired or revoked." }, {
+      status: 401,
+      headers: { "WWW-Authenticate": AUTH_CHALLENGE },
+    });
+  }
+  return handleRpc(principal, body, request.headers.get("mcp-protocol-version"));
 }
 
 export async function GET() {
