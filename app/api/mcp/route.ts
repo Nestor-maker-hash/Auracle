@@ -116,7 +116,7 @@ async function discover(principal: McpPrincipal, args: Record<string, unknown>) 
   };
 }
 
-async function handleRpc(principal: McpPrincipal, body: unknown) {
+async function handleRpc(principal: McpPrincipal, body: unknown, protocolHeader: string | null) {
   if (!isRecord(body) || body.jsonrpc !== "2.0" || typeof body.method !== "string") {
     return rpcError(null, -32600, "Invalid Request");
   }
@@ -128,7 +128,7 @@ async function handleRpc(principal: McpPrincipal, body: unknown) {
   if (!hasId) return rpcError(null, -32600, "Request id is required");
   const id = request.id as JsonRpcId;
 
-  if (request.method === "initialize") {
+  if (request.method !== "initialize" && !["2025-11-25", "2025-06-18", "2024-11-05"].includes(protocolHeader ?? "")) {\n    return rpcError(id, -32600, "A supported MCP-Protocol-Version header is required.");\n  }\n  if (request.method === "initialize") {
     const requested = isRecord(request.params) && typeof request.params.protocolVersion === "string"
       ? request.params.protocolVersion : PROTOCOL_VERSION;
     const supported = ["2025-11-25", "2025-06-18", "2024-11-05"];
@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON-RPC body." }, { status: 400 });
   }
-  return handleRpc(auth, body);
+  return handleRpc(auth, body, request.headers.get("mcp-protocol-version"));
 }
 
 export async function GET() {
