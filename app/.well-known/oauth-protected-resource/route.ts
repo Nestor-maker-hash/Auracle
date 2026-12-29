@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
+import { getSupabasePublicEnv } from "@/lib/supabase/env";
 
 export const dynamic = "force-dynamic";
 
-const RESOURCE = "https://auracle-seven.vercel.app/api/mcp";
-const AUTHORIZATION_SERVER = "https://vqtrfnkmblgdstchxnpz.supabase.co/auth/v1";
-
 export async function GET() {
-  return NextResponse.json({
-    resource: RESOURCE,
-    authorization_servers: [AUTHORIZATION_SERVER],
-  }, {
+  const { url } = getSupabasePublicEnv();
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").replace(/\/$/, "");
+  return NextResponse.json({ resource: siteUrl + "/api/mcp", authorization_servers: [url.replace(/\/$/, "") + "/auth/v1"] }, {
     headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=600" },
   });
 }
