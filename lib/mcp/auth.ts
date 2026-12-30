@@ -46,7 +46,7 @@ async function authenticateOAuthToken(token: string): Promise<McpPrincipal | nul
   if (clientError || !approvedClient) return null;
   const { data: account, error: accountError } = await admin.from("person_accounts").select("person_id").eq("auth_user_id", userId).maybeSingle();
   if (accountError || !account?.person_id) return null;
-  return { tokenId: "oauth:" + clientId, personId: account.person_id, scopes: ["discovery:read"], clientName: "Authorized OAuth client" };
+  return { tokenId: "oauth:" + clientId, personId: account.person_id, scopes: ["discovery:read", "messages:send"], clientName: "Authorized OAuth client" };
 }
 
 export async function authenticateMcpToken(authorization: string | null): Promise<McpPrincipal | null> {
