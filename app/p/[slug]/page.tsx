@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 type PublicProfile = {
   person_id: string; slug: string; display_name: string; headline: string; bio: string;
-  location_label: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
+  location_label: string; avatar_url?: string; cover_image_url?: string; cover_palette?: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
   interests: string[]; languages: string[]; services: string[]; products: string[];
   work_preferences: string[]; portfolio_url: string; website_url: string; vendor_enabled?: boolean; allow_message_requests?: boolean;
 };
@@ -22,7 +22,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const admin = createAdminClient();
   const { data } = await admin.from("person_public_profiles")
-    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled,allow_message_requests")
+    .select("person_id,slug,display_name,headline,bio,location_label,avatar_url,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled,allow_message_requests")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
   if (!data) notFound();
   const profile = data as PublicProfile;
@@ -34,11 +34,12 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   return (
     <main className="public-profile-page">
       <header className="public-profile-brand"><Link href="/">AURACLE</Link><span>PUBLIC PROFILE</span></header>
-      <article className="public-profile-card">
-        <p className="eyebrow">AURACLE MEMBER</p>
-        <h1>{profile.display_name}</h1>
+      <article className={`public-profile-card public-profile-card--${profile.cover_palette || "emerald-glass"}`}>
+        <div className="public-profile-cover" style={profile.cover_image_url ? { backgroundImage: `url("${profile.cover_image_url.replace(/["\\]/g, "")}")` } : undefined}>
+          <div className="public-profile-cover-glass"><p className="eyebrow">AURACLE MEMBER</p><h1>{profile.display_name}</h1>{profile.headline && <p>{profile.headline}</p>}</div>
+          {profile.avatar_url && <img className="public-profile-avatar" src={profile.avatar_url} alt={`${profile.display_name} profile`} />}
+        </div>
         {profile.allow_message_requests !== false && <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} />}
-        {profile.headline && <p className="public-profile-headline">{profile.headline}</p>}
         {profile.location_label && <p className="public-profile-location">{profile.location_label}</p>}
         {profile.bio && <section className="public-profile-section"><h2>About</h2><p>{profile.bio}</p></section>}
         {profile.experience_level && <section className="public-profile-section"><h2>Experience level</h2><p>{profile.experience_level}</p></section>}
