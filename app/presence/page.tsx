@@ -65,6 +65,24 @@ export default function PresencePage() {
     finally { setSaving(false); }
   }
 
+  async function uploadPresenceImage(file: File, field: "avatar_url" | "cover_image_url") {
+    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) { setError("Choose an image under 8 MB."); return; }
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const supabase = createClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Sign in again to upload a photo.");
+      const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = `${auth.user.id}/${field}-${Date.now()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("auracle-presence-media").upload(path, file, { upsert: true, contentType: file.type });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from("auracle-presence-media").getPublicUrl(path);
+      setProfile((current) => ({ ...current, [field]: data.publicUrl }));
+      setNotice("Photo uploaded. Save your profile to publish the change.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to upload photo."); }
+    finally { setSaving(false); }
+  }
+
   async function saveProfile(publish = profile.is_published) {
     setSaving(true); setError(""); setNotice("");
     try {
@@ -125,8 +143,8 @@ export default function PresencePage() {
           <div className="presence-photo-editor">
             <div className="presence-photo-heading"><div><h3>Profile and cover photos</h3><p>Use HTTPS image links. Your cover photo sits beneath the selected glass treatment.</p></div></div>
             <div className="presence-form-grid">
-              <label>Profile photo URL<input value={profile.avatar_url} onChange={(e)=>setProfile({...profile,avatar_url:e.target.value})} placeholder="https://…"/></label>
-              <label>Cover photo URL<input value={profile.cover_image_url} onChange={(e)=>setProfile({...profile,cover_image_url:e.target.value})} placeholder="https://…"/></label>
+              <label>Profile photo<input type="file" accept="image/*" onChange={(e)=>{const file=e.target.files?.[0];if(file)void uploadPresenceImage(file,"avatar_url");}}/><input aria-label="Profile photo URL" value={profile.avatar_url} onChange={(e)=>setProfile({...profile,avatar_url:e.target.value})} placeholder="Or paste an HTTPS image URL"/></label>
+              <label>Cover photo<input type="file" accept="image/*" onChange={(e)=>{const file=e.target.files?.[0];if(file)void uploadPresenceImage(file,"cover_image_url");}}/><input aria-label="Cover photo URL" value={profile.cover_image_url} onChange={(e)=>setProfile({...profile,cover_image_url:e.target.value})} placeholder="Or paste an HTTPS image URL"/></label>
               <label>Cover colour palette<select value={profile.cover_palette || "emerald-glass"} onChange={(e)=>setProfile({...profile,cover_palette:e.target.value})}><option value="emerald-glass">Emerald glass (default)</option><option value="forest-glass">Forest glass</option><option value="midnight-glass">Midnight glass</option><option value="rose-glass">Rose glass</option><option value="sand-glass">Sand glass</option></select></label>
             </div>
             <div className={"presence-cover-preview " + (profile.cover_palette || "emerald-glass")} style={profile.cover_image_url ? { backgroundImage: "linear-gradient(115deg, rgba(5,45,29,.58), rgba(8,65,42,.2)), url(\"" + profile.cover_image_url.replace(/[\"\\\\]/g, "") + "\")" } : undefined}>
