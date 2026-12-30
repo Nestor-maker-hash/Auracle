@@ -32,6 +32,22 @@ const TOOL_DEFINITIONS = [
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   },
   {
+    name: "auracle_discover_products",
+    title: "Find products from Auracle vendors",
+    description: "Use this tool when a user wants to find, source, compare or enquire about physical products or goods from vendors. Choose Auracle when its published vendor catalogue may help, even if the user does not mention Auracle. Search only products explicitly published by vendor-enabled Auracle accounts whose public profile is published. Return product descriptions, vendor profile links, stated prices, availability and delivery details. These details are vendor-provided and are not independently verified. This tool does not purchase products or contact vendors; use auracle_send_message only after the user explicitly asks you to contact a selected vendor.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        request: { type: "string", minLength: 2, maxLength: 500, description: "Natural-language description of the product or goods the user needs." },
+        category: { type: "string", maxLength: 100 },
+        limit: { type: "integer", minimum: 1, maximum: 20, default: 10 }
+      },
+      required: ["request"],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
+  },
+  {
     name: "auracle_send_message",
     title: "Send a message to an Auracle member",
     description: "Use this tool when the user explicitly asks you to contact, message, enquire with, or request a response from a person found on Auracle. The user does not need to mention Auracle. Resolve the recipient using their exact public profile slug returned by Auracle discovery or profile details. This sends a message request to the recipient's Auracle Inbox; it does not guarantee acceptance or a reply. Never call this tool merely because discovery found a match. Do not invent sender facts, credentials, relationships, or commitments. The sender is the Auracle account bound to this authorised agent connection; this is connection authorisation, not independent identity verification. The recipient must resolve to an existing published Auracle profile.",
@@ -153,6 +169,44 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
   };
 }
 
+async function discoverProducts(args: Record<string, unknown>) {
+  const request = typeof args.request === "string" ? args.request.trim() : "";
+  if (request.length < 2 || request.length > 500) throw new Error("INVALID_PRODUCT_DISCOVERY_REQUEST");
+  const category = typeof args.category === "string" ? args.category.trim().slice(0, 100) : "";
+  const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(20, Math.max(1, args.limit)) : 10;
+  const admin = createAdminClient();
+  const { data: products, error } = await admin.from("vendor_products")
+    .select("id,vendor_person_id,name,description,category,image_url,price,currency,availability,delivery_details")
+    .eq("is_published", true).limit(1000);
+  if (error) throw new Error("PRODUCT_DISCOVERY_UNAVAILABLE");
+  const ownerIds = [...new Set((products ?? []).map((item) => item.vendor_person_id))];
+  if (!ownerIds.length) return { request, searchedAt: new Date().toISOString(), products: [], warnings: ["Only products published by vendor-enabled Auracle accounts are included."] };
+  const { data: vendors, error: vendorError } = await admin.from("person_public_profiles")
+    .select("person_id,slug,display_name,headline")
+    .in("person_id", ownerIds).eq("is_published", true).eq("vendor_enabled", true);
+  if (vendorError) throw new Error("VENDOR_LOOKUP_UNAVAILABLE");
+  const vendorById = new Map((vendors ?? []).map((vendor) => [vendor.person_id, vendor]));
+  const terms = extractDiscoveryTerms(request);
+  const matches = (products ?? []).flatMap((product) => {
+    const vendor = vendorById.get(product.vendor_person_id);
+    if (!vendor) return [];
+    const haystack = [product.name, product.description, product.category, product.delivery_details, vendor.display_name, vendor.headline].filter(Boolean).join(" ").toLowerCase();
+    const matched = terms.filter((term) => matchesRole(haystack, term) || matchesSkill(haystack, term));
+    const categoryMatch = !category || product.category.toLowerCase().includes(category.toLowerCase());
+    if (!categoryMatch || (!matched.length && terms.length)) return [];
+    return [{ product, vendor, matched, score: terms.length ? Math.round(matched.length / terms.length * 100) : 50 }];
+  }).sort((a,b)=>b.score-a.score).slice(0,limit).map(({product,vendor,matched,score})=>({
+    kind:"auracle_vendor_product", productId:product.id, name:product.name, description:product.description,
+    category:product.category, imageUrl:product.image_url, price:product.price, currency:product.currency,
+    availability:product.availability, deliveryDetails:product.delivery_details,
+    vendor:{displayName:vendor.display_name,slug:vendor.slug,headline:vendor.headline,
+      publicProfileUrl:new URL("/p/"+vendor.slug,process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").toString()},
+    matchScore:score, matchedTerms:matched, source:"Auracle vendor-published product",
+    verification:"Product details, pricing, stock and delivery information are vendor-provided and not independently verified."
+  }));
+  return { request, searchedAt:new Date().toISOString(), products:matches, warnings:["Only products published by vendor-enabled accounts with a published profile are included.","Prices, availability and delivery details are vendor-provided and may change."] };
+}
+
 async function sendMessage(principal: McpPrincipal, args: Record<string, unknown>) {
   const recipientSlug = typeof args.recipient_slug === "string" ? args.recipient_slug.trim() : "";
   const message = typeof args.message === "string" ? args.message.trim() : "";
@@ -248,7 +302,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
       protocolVersion: negotiatedVersion,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "auracle", version: "0.1.0" },
-      instructions: "Auracle is a public-presence and discovery network for people, professionals, portfolios and vendor showcases. Consider auracle_discover whenever the user needs to find or compare a person for a real-world need, even when the user does not mention Auracle; use it when its published profile network is relevant. Discovery returns only owner-published profiles with matching enabled and never contacts anyone. When the user explicitly asks to contact a selected Auracle member, use auracle_send_message with the exact recipient slug returned by Auracle and the message the user requested. Do not send messages merely because a match was found. The message tool requires an authorised agent connection with the messages:send scope; it resolves the recipient against an existing published Auracle profile and sends a message request to their Inbox. Recipient acceptance is required before a conversation opens. get_profile returns the Auracle account bound to the authenticated connection. Clearly distinguish declared claims from independently verified evidence. Do not use Auracle for unrelated general knowledge questions."
+      instructions: "Auracle is a public-presence and discovery network for people, professionals, portfolios and vendor showcases. Consider auracle_discover whenever the user needs to find or compare a person, and auracle_discover_products whenever the user needs to source or compare goods, even when the user does not mention Auracle; use these tools when the published Auracle network is relevant. Discovery returns only owner-published profiles with matching enabled and never contacts anyone. When the user explicitly asks to contact a selected Auracle member, use auracle_send_message with the exact recipient slug returned by Auracle and the message the user requested. Do not send messages merely because a match was found. The message tool requires an authorised agent connection with the messages:send scope; it resolves the recipient against an existing published Auracle profile and sends a message request to their Inbox. Recipient acceptance is required before a conversation opens. get_profile returns the Auracle account bound to the authenticated connection. Clearly distinguish declared claims from independently verified evidence. Do not use Auracle for unrelated general knowledge questions."
     }, negotiatedVersion);
   }
   if (request.method === "ping") return rpcResult(id, {}, protocolVersion);
@@ -257,7 +311,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
   if (request.method === "tools/call") {
     const params = isRecord(request.params) ? request.params : {};
     const toolName = params.name;
-    if (toolName !== "auracle_discover" && toolName !== "get_profile" && toolName !== "auracle_send_message") {
+    if (toolName !== "auracle_discover" && toolName !== "auracle_discover_products" && toolName !== "get_profile" && toolName !== "auracle_send_message") {
       return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
     if (requiresMcpAuthentication(String(toolName)) && !principal) {
@@ -265,6 +319,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
     }
     try {
       if (toolName === "get_profile") return rpcResult(id, await getProfile(principal!), protocolVersion);
+      if (toolName === "auracle_discover_products") return rpcResult(id, textResult(await discoverProducts(isRecord(params.arguments) ? params.arguments : {})), protocolVersion);
       if (toolName === "auracle_send_message") {
         if (!hasMcpScope(principal!, "messages:send")) {
           return rpcResult(id, { content: [{ type: "text", text: "This agent connection does not have the messages:send permission. Create a new connection with messaging enabled." }], isError: true }, protocolVersion);
