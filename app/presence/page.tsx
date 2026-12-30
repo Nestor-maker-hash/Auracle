@@ -95,9 +95,27 @@ export default function PresencePage() {
     finally { setSaving(false); }
   }
 
-  async function saveSection() {
-    const data = await action({ action: "section_save", ...(editingSection ? { id: editingSection } : {}), ...sectionDraft, sort_order: editingSection ? sections.find((s)=>s.id===editingSection)?.sort_order ?? sections.length : sections.length });
-    if (data) { setSectionDraft(blankSection); setEditingSection(""); await load(); }
+  function saveSectionDraft() {
+    if (!sectionDraft.title.trim()) return;
+    const next = editingSection
+      ? sections.map((section) => section.id === editingSection ? { ...section, ...sectionDraft } : section)
+      : [...sections, { id: crypto.randomUUID(), ...sectionDraft, sort_order: sections.length }];
+    setSections(next.map((section, index) => ({ ...section, sort_order: index })));
+    setSectionDraft(blankSection);
+    setEditingSection("");
+    setNotice("Section added to your draft. Save all sections to apply it.");
+  }
+
+  async function saveAllSections() {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/presence", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "sections_save_all", sections: sections.map(({ id, ...section }, index) => ({ ...section, sort_order: index })) }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save all sections.");
+      setSections(data.sections ?? []);
+      setNotice("All sections saved together.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save all sections."); }
+    finally { setSaving(false); }
   }
   async function saveProductsBatch() {
     const ready = batchProducts.filter((item) => item.name.trim());
@@ -113,8 +131,8 @@ export default function PresencePage() {
     const next = [...sections]; const target = index + delta;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
-    setSections(next);
-    await action({ action: "section_reorder", ids: next.map((s)=>s.id) });
+    setSections(next.map((section, position) => ({ ...section, sort_order: position })));
+    setNotice("Order changed in your draft. Save all sections to apply it.");
   }
 
   if (loading) return <main className="presence-page"><p>Loading your presence…</p></main>;
@@ -157,11 +175,11 @@ export default function PresencePage() {
         </section>
 
         <section className="presence-card">
-          <div className="presence-card-heading"><div><h2>Build your pages</h2><p>Add, edit and arrange sections to shape your portfolio or website.</p></div><span>{sections.length} sections</span></div>
+          <div className="presence-card-heading"><div><h2>Build your pages</h2><p>Add, edit and arrange sections in a draft, then save the entire set together.</p></div><span>{sections.length} sections</span></div>
           <div className="presence-section-list">
             {sections.map((section,index)=><article className="presence-section-item" key={section.id}>
               <div><strong>{section.title}</strong><p>{section.section_type} · {section.is_public ? "Public" : "Hidden"} · {section.body.slice(0,100) || section.items.join(", ").slice(0,100)}</p></div>
-              <div className="presence-row-actions"><button aria-label="Move section up" onClick={()=>void moveSection(index,-1)} disabled={index===0}><ArrowUp size={14}/></button><button aria-label="Move section down" onClick={()=>void moveSection(index,1)} disabled={index===sections.length-1}><ArrowDown size={14}/></button><button onClick={()=>{setEditingSection(section.id);setSectionDraft({section_type:section.section_type,title:section.title,body:section.body,items:section.items??[],is_public:section.is_public});}} >Edit</button><button aria-label="Delete section" onClick={async()=>{await action({action:"section_delete",id:section.id});await load();}}><Trash2 size={14}/></button></div>
+              <div className="presence-row-actions"><button aria-label="Move section up" onClick={()=>void moveSection(index,-1)} disabled={index===0}><ArrowUp size={14}/></button><button aria-label="Move section down" onClick={()=>void moveSection(index,1)} disabled={index===sections.length-1}><ArrowDown size={14}/></button><button onClick={()=>{setEditingSection(section.id);setSectionDraft({section_type:section.section_type,title:section.title,body:section.body,items:section.items??[],is_public:section.is_public});}} >Edit</button><button aria-label="Delete section" onClick={()=>{setSections((current)=>current.filter((item)=>item.id!==section.id).map((item,index)=>({...item,sort_order:index})));setNotice("Section removed from your draft. Save all sections to apply it.");}}><Trash2 size={14}/></button></div>
             </article>)}
             {!sections.length && <p className="presence-empty">Your custom sections will appear here. Add a story, project, service, gallery or any other content.</p>}
           </div>
@@ -174,7 +192,7 @@ export default function PresencePage() {
               <label className="wide">Items (one per line)<textarea rows={3} value={sectionDraft.items.join("\n")} onChange={(e)=>setSectionDraft({...sectionDraft,items:e.target.value.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,50)})} placeholder="Project one&#10;Project two&#10;Certification…"/></label>
             </div>
             <label className="presence-check"><input type="checkbox" checked={sectionDraft.is_public} onChange={(e)=>setSectionDraft({...sectionDraft,is_public:e.target.checked})}/> Show this section publicly</label>
-            <div className="presence-actions"><button onClick={()=>void saveSection()} disabled={saving || !sectionDraft.title.trim()}><Plus size={15}/> {saving?"Saving…":"Save section"}</button>{editingSection && <button className="secondary" onClick={()=>{setEditingSection("");setSectionDraft(blankSection);}}>Cancel edit</button>}</div>
+            <div className="presence-actions"><button onClick={saveSectionDraft} disabled={!sectionDraft.title.trim()}><Plus size={15}/> {editingSection ? "Update draft section" : "Add to draft"}</button>{editingSection && <button className="secondary" onClick={()=>{setEditingSection("");setSectionDraft(blankSection);}}>Cancel edit</button>}<button className="secondary" onClick={()=>void saveAllSections()} disabled={saving}>{saving ? "Saving all…" : "Save all sections"}</button></div>
           </div>
         </section>
 
