@@ -48,6 +48,20 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ ok: true, vendor_enabled: body.enabled });
   }
 
+  if (body.action === "sections_save_all") {
+    if (!Array.isArray(body.sections) || body.sections.length > 50) return NextResponse.json({ error: "Save between 0 and 50 sections." }, { status: 400 });
+    const clean = [];
+    for (const item of body.sections) {
+      if (!record(item)) return NextResponse.json({ error: "One of the sections is invalid." }, { status: 400 });
+      const title = str(item.title, 120);
+      if (!title || !["text", "list", "links", "projects"].includes(String(item.section_type))) return NextResponse.json({ error: "Every section needs a title and valid type." }, { status: 400 });
+      clean.push({ section_type: item.section_type, title, body: str(item.body, 5000), items: Array.isArray(item.items) ? item.items.slice(0, 50).map((value) => str(value, 500)).filter(Boolean) : [], sort_order: clean.length, is_public: item.is_public !== false });
+    }
+    const { data, error } = await admin.rpc("auracle_replace_presence_sections", { p_person_id: personId, p_sections: clean });
+    if (error) return NextResponse.json({ error: "Unable to save all sections. No partial section changes were applied." }, { status: 500 });
+    return NextResponse.json({ sections: data ?? [] });
+  }
+
   if (body.action === "section_save") {
     const title = str(body.title, 120);
     const sectionType = body.section_type;
