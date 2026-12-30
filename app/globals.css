@@ -685,3 +685,11 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 @media(min-width:640px){.market-product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.market-product-details{padding:12px}.market-product-details h3{font-size:14px}.market-product-details p{font-size:11px;line-height:15px;min-height:30px}.market-bottom-nav{max-width:560px;left:50%;right:auto;width:100%;transform:translateX(-50%);border:1px solid #e5e7eb;border-bottom:0;border-radius:16px 16px 0 0}}
 @media(min-width:960px){.market-product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.public-profile-page:has(.market-topbar)>.public-profile-card{padding-right:20px;padding-left:20px}}
 @media(max-width:420px){.market-top-actions{gap:9px}.market-sell-button{padding:0 9px;font-size:10px}.market-product-details{padding:9px}.market-product-details h3{font-size:12px}}
+
+
+/* Agent-first storefront: direct seller contact replaces cart actions. */
+.public-profile-page:has(.market-topbar){padding-bottom:24px}
+.market-contact-seller{display:inline-flex;align-items:center;justify-content:center;min-height:30px;margin-top:9px;padding:0 10px;border:1px solid #a7f3d0;border-radius:8px;background:#ecfdf5;color:#047857;text-decoration:none;font-size:10px;font-weight:700}
+.market-contact-seller:hover{background:#d1fae5}
+.market-product-details>strong{margin-top:9px;padding-top:0}
+.market-product-details{align-items:stretch}
