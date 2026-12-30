@@ -213,7 +213,7 @@ async function sendMessage(principal: McpPrincipal, args: Record<string, unknown
     status: "sent",
     requestId: created.id,
     recipient: recipient.display_name,
-    recipientProfileUrl: new URL("/p/" + recipient.slug, (process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").replace(/\\/$/, "")).toString(),
+    recipientProfileUrl: new URL("/p/" + recipient.slug, process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").toString(),
     messageState: created.status,
     createdAt: created.created_at,
     detail: "The message request was delivered to the recipient's Auracle Inbox. The recipient must accept before a conversation opens."
