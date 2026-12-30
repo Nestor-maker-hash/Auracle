@@ -148,7 +148,6 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
       languages: profile.languages,
       services: profile.services,
       workPreferences: profile.work_preferences,
-      products: profile.products,
       publicProfileUrl: new URL("/p/" + profile.slug, (process.env.NEXT_PUBLIC_SITE_URL ?? "https://auracle-seven.vercel.app").replace(/\/$/, "")).toString(),
       matchScore: score,
       matchedCapabilities: matched,
