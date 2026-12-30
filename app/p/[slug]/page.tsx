@@ -66,7 +66,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                 <div className="market-store-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6"/></svg><span>{profile.display_name}</span></div>
                 <h3 title={product.name}>{product.name}</h3>
                 <p>{product.description || product.delivery_details || " "}</p>
-                <strong>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)}</strong><a className="market-contact-seller" href="#seller-contact">Message me</a>
+                <strong>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)}</strong>
               </div>
             </article>;
           })}</div> : <p className="market-empty">No products are available yet.</p>}
