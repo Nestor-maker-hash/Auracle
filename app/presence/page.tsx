@@ -8,9 +8,9 @@ import { ArrowDown, ArrowUp, ExternalLink, Eye, Plus, Save, Store, Trash2 } from
 
 type Section = { id: string; section_type: "text" | "list" | "links" | "projects"; title: string; body: string; items: string[]; sort_order: number; is_public: boolean };
 type Product = { id: string; name: string; description: string; category: string; image_url: string; image_urls: string[]; price: number | null; currency: string; availability: string; delivery_details: string; is_published: boolean };
-type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; avatar_url: string; cover_image_url: string; cover_palette: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean; experience_summary: string; experience_level: string; availability: string; skills: string[]; interests: string[]; languages: string[]; services: string[]; products: string[]; work_preferences: string[]; portfolio_url: string; website_url: string };
+type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; cover_image_url: string; cover_palette: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean; experience_summary: string; experience_level: string; availability: string; skills: string[]; interests: string[]; languages: string[]; services: string[]; products: string[]; work_preferences: string[]; portfolio_url: string; website_url: string };
 
-const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", avatar_url: "", cover_image_url: "", cover_palette: "emerald-glass", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true, experience_summary: "", experience_level: "", availability: "", skills: [], interests: [], languages: [], services: [], products: [], work_preferences: [], portfolio_url: "", website_url: "" };
+const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", cover_image_url: "", cover_palette: "emerald-glass", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true, experience_summary: "", experience_level: "", availability: "", skills: [], interests: [], languages: [], services: [], products: [], work_preferences: [], portfolio_url: "", website_url: "" };
 const blankSection: Omit<Section, "id" | "sort_order"> = { section_type: "text", title: "", body: "", items: [], is_public: true };
 const blankProduct = { name: "", description: "", category: "", image_url: "", image_urls: [] as string[], price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
 
@@ -68,7 +68,7 @@ export default function PresencePage() {
     finally { setSaving(false); }
   }
 
-  async function uploadPresenceImage(file: File, field: "avatar_url" | "cover_image_url") {
+  async function uploadPresenceImage(file: File, field: "cover_image_url") {
     if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) { setError("Choose an image under 8 MB."); return; }
     setSaving(true); setError(""); setNotice("");
     try {
@@ -192,15 +192,13 @@ export default function PresencePage() {
             <label>Location<input value={profile.location_label} onChange={(e)=>setProfile({...profile,location_label:e.target.value})} placeholder="City, region or remote"/></label>
           </div>
           <div className="presence-photo-editor">
-            <div className="presence-photo-heading"><div><h3>Profile and cover photos</h3><p>Use HTTPS image links. Your cover photo sits beneath the selected glass treatment.</p></div></div>
+            <div className="presence-photo-heading"><div><h3>Cover photo</h3><p>Use HTTPS image links. Your cover photo sits beneath the selected glass treatment.</p></div></div>
             <div className="presence-form-grid">
-              <label>Profile photo<input type="file" accept="image/*" onChange={(e)=>{const file=e.target.files?.[0];if(file)void uploadPresenceImage(file,"avatar_url");}}/><input aria-label="Profile photo URL" value={profile.avatar_url} onChange={(e)=>setProfile({...profile,avatar_url:e.target.value})} placeholder="Or paste an HTTPS image URL"/></label>
               <label>Cover photo<input type="file" accept="image/*" onChange={(e)=>{const file=e.target.files?.[0];if(file)void uploadPresenceImage(file,"cover_image_url");}}/><input aria-label="Cover photo URL" value={profile.cover_image_url} onChange={(e)=>setProfile({...profile,cover_image_url:e.target.value})} placeholder="Or paste an HTTPS image URL"/></label>
               <label>Cover colour palette<select value={profile.cover_palette || "emerald-glass"} onChange={(e)=>setProfile({...profile,cover_palette:e.target.value})}><option value="emerald-glass">Emerald glass (default)</option><option value="forest-glass">Forest glass</option><option value="midnight-glass">Midnight glass</option><option value="rose-glass">Rose glass</option><option value="sand-glass">Sand glass</option></select></label>
             </div>
             <div className={"presence-cover-preview " + (profile.cover_palette || "emerald-glass")} style={profile.cover_image_url ? { backgroundImage: "linear-gradient(115deg, rgba(5,45,29,.58), rgba(8,65,42,.2)), url(\"" + profile.cover_image_url.replace(/[\"\\\\]/g, "") + "\")" } : undefined}>
               <div className="presence-cover-glass"><span>YOUR COVER</span><strong>{profile.display_name || "Your name or brand"}</strong><small>{profile.headline || "A space that represents your work."}</small></div>
-              <div className="presence-avatar-preview">{profile.avatar_url ? <img src={profile.avatar_url} alt="Profile preview"/> : (profile.display_name.trim().charAt(0).toUpperCase() || "A")}</div>
             </div>
           </div>
           <label className="presence-check"><input type="checkbox" checked={profile.allow_matching} onChange={(e)=>setProfile({...profile,allow_matching:e.target.checked})}/> Let AI agents discover my published profile for relevant people searches.</label>
