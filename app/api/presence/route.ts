@@ -24,7 +24,7 @@ export async function GET() {
   const [{ data: profile, error: profileError }, { data: sections, error: sectionsError }, { data: products, error: productsError }] = await Promise.all([
     admin.from("person_public_profiles").select("slug,display_name,avatar_url,cover_image_url,cover_palette,vendor_enabled,is_published,allow_matching,allow_message_requests").eq("person_id", personId).maybeSingle(),
     admin.from("person_presence_sections").select("id,section_type,title,body,items,sort_order,is_public").eq("person_id", personId).order("sort_order"),
-    admin.from("vendor_products").select("id,name,description,category,image_url,price,currency,availability,delivery_details,specifications,is_published,created_at,updated_at").eq("vendor_person_id", personId).order("updated_at", { ascending: false }),
+    admin.from("vendor_products").select("id,name,description,category,image_url,image_urls,price,currency,availability,delivery_details,specifications,is_published,created_at,updated_at").eq("vendor_person_id", personId).order("updated_at", { ascending: false }),
   ]);
   if (profileError || sectionsError || productsError) return NextResponse.json({ error: "Unable to load your presence." }, { status: 500 });
   return NextResponse.json({ profile, sections: sections ?? [], products: products ?? [] });
@@ -103,12 +103,12 @@ export async function PATCH(request: NextRequest) {
     const rows: Record<string, unknown>[] = [];
     for (const item of body.products) {
       if (!record(item)) return NextResponse.json({ error: "One of the product entries is invalid." }, { status: 400 });
-      const name = str(item.name, 160), imageUrl = str(item.image_url, 1000);
+      const name = str(item.name, 160), imageUrls = Array.isArray(item.image_urls) ? item.image_urls.slice(0, 20).map((url) => str(url, 1000)).filter(Boolean) : (str(item.image_url, 1000) ? [str(item.image_url, 1000)] : []), imageUrl = imageUrls[0] ?? "";
       const price = item.price === "" || item.price === null || item.price === undefined ? null : Number(item.price);
-      if (!name || (price !== null && (!Number.isFinite(price) || price < 0)) || !safeHttps(imageUrl)) return NextResponse.json({ error: "Every product needs a name and valid price and HTTPS image URL." }, { status: 400 });
-      rows.push({ vendor_person_id: personId, name, description: str(item.description, 4000), category: str(item.category, 100), image_url: imageUrl, price, currency: str(item.currency, 3).toUpperCase() || "NGN", availability: ["available","limited","out_of_stock","made_to_order","unknown"].includes(String(item.availability)) ? item.availability : "unknown", delivery_details: str(item.delivery_details, 1000), is_published: item.is_published === true, specifications: {} });
+      if (!name || (price !== null && (!Number.isFinite(price) || price < 0)) || imageUrls.some((url) => !safeHttps(url))) return NextResponse.json({ error: "Every product needs a name and valid price and HTTPS image URLs." }, { status: 400 });
+      rows.push({ vendor_person_id: personId, name, description: str(item.description, 4000), category: str(item.category, 100), image_url: imageUrl, image_urls: imageUrls, price, currency: str(item.currency, 3).toUpperCase() || "NGN", availability: ["available","limited","out_of_stock","made_to_order","unknown"].includes(String(item.availability)) ? item.availability : "unknown", delivery_details: str(item.delivery_details, 1000), is_published: item.is_published === true, specifications: {} });
     }
-    const { data, error } = await admin.from("vendor_products").insert(rows).select("id,name,description,category,image_url,price,currency,availability,delivery_details,specifications,is_published");
+    const { data, error } = await admin.from("vendor_products").insert(rows).select("id,name,description,category,image_url,image_urls,price,currency,availability,delivery_details,specifications,is_published");
     if (error || !data) return NextResponse.json({ error: "Unable to save this product batch." }, { status: 500 });
     return NextResponse.json({ products: data, count: data.length });
   }
@@ -123,12 +123,12 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     const name = str(body.name, 160);
-    const imageUrl = str(body.image_url, 1000);
+    const imageUrls = Array.isArray(body.image_urls) ? body.image_urls.slice(0, 20).map((url) => str(url, 1000)).filter(Boolean) : (str(body.image_url, 1000) ? [str(body.image_url, 1000)] : []), imageUrl = imageUrls[0] ?? "";
     const price = body.price === "" || body.price === null || body.price === undefined ? null : Number(body.price);
-    if (!name || (price !== null && (!Number.isFinite(price) || price < 0)) || !safeHttps(imageUrl)) return NextResponse.json({ error: "Check the product name, price and HTTPS image URL." }, { status: 400 });
+    if (!name || (price !== null && (!Number.isFinite(price) || price < 0)) || imageUrls.some((url) => !safeHttps(url))) return NextResponse.json({ error: "Check the product name, price and HTTPS image URLs." }, { status: 400 });
     const row = {
       vendor_person_id: personId, name, description: str(body.description, 4000), category: str(body.category, 100),
-      image_url: imageUrl, price, currency: str(body.currency, 3).toUpperCase() || "NGN",
+      image_url: imageUrl, image_urls: imageUrls, price, currency: str(body.currency, 3).toUpperCase() || "NGN",
       availability: ["available","limited","out_of_stock","made_to_order","unknown"].includes(String(body.availability)) ? body.availability : "unknown",
       delivery_details: str(body.delivery_details, 1000), is_published: body.is_published === true,
       specifications: record(body.specifications) ? body.specifications : {},
