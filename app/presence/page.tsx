@@ -37,6 +37,14 @@ export default function PresencePage() {
       if (response.status === 401) { router.replace("/login"); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your presence.");
+      try {
+        const cleanupResponse = await fetch("/api/profile/retire-photo", { method: "POST" });
+        const cleanup = await cleanupResponse.json();
+        if (!cleanupResponse.ok) setNotice(cleanup.error || "Legacy profile-photo cleanup could not finish.");
+        else if (cleanup.removed > 0) setNotice("Legacy profile photos removed.");
+      } catch {
+        setNotice("Legacy profile-photo cleanup will retry the next time you open the builder.");
+      }
       const loadedProfile = { ...blankProfile, ...(data.profile ?? {}) } as Profile;
       setProfile(loadedProfile);
       savedProfile.current = loadedProfile;
