@@ -7,12 +7,12 @@ import { createClient } from "@/lib/supabase/client";
 import { ArrowDown, ArrowUp, ExternalLink, Eye, Plus, Save, Store, Trash2 } from "lucide-react";
 
 type Section = { id: string; section_type: "text" | "list" | "links" | "projects"; title: string; body: string; items: string[]; sort_order: number; is_public: boolean };
-type Product = { id: string; name: string; description: string; category: string; image_url: string; price: number | null; currency: string; availability: string; delivery_details: string; is_published: boolean };
+type Product = { id: string; name: string; description: string; category: string; image_url: string; image_urls: string[]; price: number | null; currency: string; availability: string; delivery_details: string; is_published: boolean };
 type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; avatar_url: string; cover_image_url: string; cover_palette: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean };
 
 const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", avatar_url: "", cover_image_url: "", cover_palette: "emerald-glass", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true };
 const blankSection: Omit<Section, "id" | "sort_order"> = { section_type: "text", title: "", body: "", items: [], is_public: true };
-const blankProduct = { name: "", description: "", category: "", image_url: "", price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
+const blankProduct = { name: "", description: "", category: "", image_url: "", image_urls: [] as string[], price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
 
 export default function PresencePage() {
   const router = useRouter();
@@ -80,6 +80,33 @@ export default function PresencePage() {
       setProfile((current) => ({ ...current, [field]: data.publicUrl }));
       setNotice("Photo uploaded. Save your profile to publish the change.");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to upload photo."); }
+    finally { setSaving(false); }
+  }
+
+  async function uploadProductImages(files: FileList | null, target: "batch" | "edit", index = 0) {
+    if (!files?.length) return;
+    const selected = Array.from(files);
+    if (selected.some((file) => !file.type.startsWith("image/") || file.size > 8 * 1024 * 1024)) {
+      setError("Every product image must be an image under 8 MB."); return;
+    }
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const supabase = createClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Sign in again to upload product images.");
+      const urls: string[] = [];
+      for (const file of selected) {
+        const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const path = `${auth.user.id}/products/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from("auracle-presence-media").upload(path, file, { upsert: false, contentType: file.type });
+        if (uploadError) throw uploadError;
+        urls.push(supabase.storage.from("auracle-presence-media").getPublicUrl(path).data.publicUrl);
+      }
+      const append = (current: string[]) => [...(current ?? []), ...urls];
+      if (target === "edit") setProductDraft((current) => ({ ...current, image_urls: append(current.image_urls), image_url: current.image_url || urls[0] }));
+      else setBatchProducts((items) => items.map((item, i) => i === index ? { ...item, image_urls: append(item.image_urls), image_url: item.image_url || urls[0] } : item));
+      setNotice(`${urls.length} product image${urls.length === 1 ? "" : "s"} uploaded. Each image now has its own editable URL field.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to upload product images."); }
     finally { setSaving(false); }
   }
 
@@ -202,14 +229,16 @@ export default function PresencePage() {
           {!profile.vendor_enabled ? <p className="presence-hint">Turn this on to create a public catalogue of products you sell. Personal profiles do not display product catalogues.</p> : <>
             <div className="presence-section-list">{products.map((product)=><article className="presence-section-item" key={product.id}>
               <div><strong>{product.name}</strong><p>{product.category || "Uncategorised"} · {product.price === null ? "Price on request" : `${product.currency} ${product.price}`} · {product.is_published ? "Published" : "Draft"}</p></div>
-              <div className="presence-row-actions"><button onClick={()=>{setEditingProduct(product.id);setProductDraft({name:product.name,description:product.description,category:product.category,image_url:product.image_url,price:product.price===null?"":String(product.price),currency:product.currency,availability:product.availability,delivery_details:product.delivery_details,is_published:product.is_published});}}>Edit</button><button onClick={async()=>{await action({action:"product_delete",id:product.id});await load();}} aria-label="Delete product"><Trash2 size={14}/></button></div>
+              <div className="presence-row-actions"><button onClick={()=>{setEditingProduct(product.id);setProductDraft({name:product.name,description:product.description,category:product.category,image_url:product.image_url,image_urls:product.image_urls?.length ? product.image_urls : (product.image_url ? [product.image_url] : []),price:product.price===null?"":String(product.price),currency:product.currency,availability:product.availability,delivery_details:product.delivery_details,is_published:product.is_published});}}>Edit</button><button onClick={async()=>{await action({action:"product_delete",id:product.id});await load();}} aria-label="Delete product"><Trash2 size={14}/></button></div>
             </article>)}</div>
             {!editingProduct && <div className="presence-editor"><div className="presence-photo-heading"><div><h3>Add multiple products</h3><p>Prepare several catalogue items and save them together.</p></div><button type="button" className="presence-row-add" onClick={()=>setBatchProducts((items)=>[...items,{...blankProduct}])}><Plus size={14}/> Add another</button></div>
               {batchProducts.map((item,index)=><div className="presence-batch-product" key={index}><div className="presence-batch-heading"><strong>Product {index+1}</strong>{batchProducts.length>1&&<button type="button" onClick={()=>setBatchProducts((items)=>items.filter((_,i)=>i!==index))}>Remove</button>}</div><div className="presence-form-grid">
                 <label>Product name<input value={item.name} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,name:e.target.value}:x))} placeholder="Product name"/></label>
                 <label>Category<input value={item.category} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,category:e.target.value}:x))} placeholder="Category"/></label>
                 <label className="wide">Description<textarea rows={2} value={item.description} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,description:e.target.value}:x))}/></label>
-                <label>Image URL (HTTPS)<input value={item.image_url} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,image_url:e.target.value}:x))} placeholder="https://…"/></label>
+                <label className="wide">Select product images<input type="file" accept="image/*" multiple onChange={(e)=>{void uploadProductImages(e.target.files,"batch",index);e.currentTarget.value="";}}/><small>Select several images together. Each uploaded image gets its own editable field below.</small></label>
+                {(item.image_urls ?? []).map((url,imageIndex)=><label key={imageIndex}>Image {imageIndex+1} URL<input value={url} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,image_urls:x.image_urls.map((v,j)=>j===imageIndex?e.target.value:v),image_url:imageIndex===0?e.target.value:x.image_url}:x))} placeholder="HTTPS image URL"/><button type="button" className="presence-row-add" onClick={()=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,image_urls:x.image_urls.filter((_,j)=>j!==imageIndex),image_url:x.image_urls.filter((_,j)=>j!==imageIndex)[0] ?? ""}:x))}>Remove image</button></label>)} 
+                {!item.image_urls?.length && <label>Image URL (HTTPS)<input value={item.image_url} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,image_url:e.target.value,image_urls:e.target.value?[e.target.value]:[]}:x))} placeholder="https://…"/></label>}
                 <label>Price<input type="number" min="0" step="0.01" value={item.price} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,price:e.target.value}:x))} placeholder="Optional"/></label>
                 <label>Currency<input value={item.currency} maxLength={3} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,currency:e.target.value.toUpperCase()}:x))}/></label>
                 <label>Availability<select value={item.availability} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,availability:e.target.value}:x))}><option value="available">Available</option><option value="limited">Limited</option><option value="out_of_stock">Out of stock</option><option value="made_to_order">Made to order</option><option value="unknown">Unknown</option></select></label>
@@ -220,7 +249,9 @@ export default function PresencePage() {
               <label>Product name<input value={productDraft.name} onChange={(e)=>setProductDraft({...productDraft,name:e.target.value})} placeholder="Product name"/></label>
               <label>Category<input value={productDraft.category} onChange={(e)=>setProductDraft({...productDraft,category:e.target.value})} placeholder="Category"/></label>
               <label className="wide">Description<textarea rows={3} value={productDraft.description} onChange={(e)=>setProductDraft({...productDraft,description:e.target.value})}/></label>
-              <label>Image URL (HTTPS)<input value={productDraft.image_url} onChange={(e)=>setProductDraft({...productDraft,image_url:e.target.value})} placeholder="https://…"/></label>
+              <label className="wide">Select product images<input type="file" accept="image/*" multiple onChange={(e)=>{void uploadProductImages(e.target.files,"edit");e.currentTarget.value="";}}/><small>Select several images together. Each uploaded image gets its own editable field below.</small></label>
+              {(productDraft.image_urls ?? []).map((url,imageIndex)=><label key={imageIndex}>Image {imageIndex+1} URL<input value={url} onChange={(e)=>setProductDraft((current)=>({...current,image_urls:current.image_urls.map((v,j)=>j===imageIndex?e.target.value:v),image_url:imageIndex===0?e.target.value:current.image_url}))} placeholder="HTTPS image URL"/><button type="button" className="presence-row-add" onClick={()=>setProductDraft((current)=>({...current,image_urls:current.image_urls.filter((_,j)=>j!==imageIndex),image_url:current.image_urls.filter((_,j)=>j!==imageIndex)[0] ?? ""}))}>Remove image</button></label>)}
+              {!productDraft.image_urls?.length && <label>Image URL (HTTPS)<input value={productDraft.image_url} onChange={(e)=>setProductDraft({...productDraft,image_url:e.target.value,image_urls:e.target.value?[e.target.value]:[]})} placeholder="https://…"/></label>}
               <label>Price<input type="number" min="0" step="0.01" value={productDraft.price} onChange={(e)=>setProductDraft({...productDraft,price:e.target.value})} placeholder="Optional"/></label>
               <label>Currency<input value={productDraft.currency} maxLength={3} onChange={(e)=>setProductDraft({...productDraft,currency:e.target.value.toUpperCase()})}/></label>
               <label>Availability<select value={productDraft.availability} onChange={(e)=>setProductDraft({...productDraft,availability:e.target.value})}><option value="available">Available</option><option value="limited">Limited</option><option value="out_of_stock">Out of stock</option><option value="made_to_order">Made to order</option><option value="unknown">Unknown</option></select></label>
