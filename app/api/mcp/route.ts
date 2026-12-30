@@ -1,11 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { authenticateMcpToken, type McpPrincipal } from "@/lib/mcp/auth";
+import { authenticateMcpToken, hasMcpScope, type McpPrincipal } from "@/lib/mcp/auth";
 import { buildMcpProfile } from "@/lib/mcp/profile";
 import { buildMcpAuthenticationRequiredResult, MCP_OAUTH_CHALLENGE } from "@/lib/mcp/oauth-challenge";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { extractDiscoveryTerms, matchesRole, matchesSkill } from "@/lib/matching/terms";
 import { requiresMcpAuthentication } from "@/lib/mcp/tool-access";
-import { hasMcpScope } from "@/lib/mcp/auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -120,6 +119,7 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
   }).filter((item) => item.score > 0).sort((a, b) => b.score - a.score).slice(0, limit)
     .map(({ profile, matched, score }) => ({
       kind: "auracle_member",
+      slug: profile.slug,
       displayName: profile.display_name,
       headline: profile.headline,
       bio: profile.bio,
