@@ -57,7 +57,8 @@ export async function PATCH(request: NextRequest) {
     .select("slug,is_published,published_at,display_name,private_draft")
     .eq("person_id", personId).maybeSingle();
 
-  // Keep the legacy NOT NULL database column empty; profile photos are retired from the product.\n  const row: Record<string, unknown> = { person_id: personId, avatar_url: "" };
+  // Keep the legacy NOT NULL database column empty; profile photos are retired from the product.
+  const row: Record<string, unknown> = { person_id: personId, avatar_url: "" };
   for (const [field, max] of Object.entries(TEXT_LIMITS)) {
     if (field in body) {
       if (typeof body[field] !== "string" || body[field].length > max) {
