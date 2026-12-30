@@ -2,9 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 
-type Props = { recipientPersonId: string; displayName: string };
+type Props = { recipientPersonId: string; displayName: string; buttonLabel?: string };
 
-export default function PublicProfileMessageButton({ recipientPersonId, displayName }: Props) {
+export default function PublicProfileMessageButton({ recipientPersonId, displayName, buttonLabel = "Message me" }: Props) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -34,12 +34,12 @@ export default function PublicProfileMessageButton({ recipientPersonId, displayN
   }
 
   return (
-    <div className="public-profile-message">
+    <div className="public-profile-message" id="seller-contact">
       {sent ? (
         <p className="public-profile-message-success" role="status">Message request sent. {displayName} can accept it from their Inbox.</p>
       ) : (
         <>
-          {!open && <button type="button" className="public-profile-message-trigger" onClick={() => { setOpen(true); setError(""); }}>Message me</button>}
+          {!open && <button type="button" className="public-profile-message-trigger" onClick={() => { setOpen(true); setError(""); }}>{buttonLabel}</button>}
           {open && (
             <form className="public-profile-message-form" onSubmit={submit}>
               <label htmlFor="public-profile-message-text">Send a message request to {displayName}</label>
