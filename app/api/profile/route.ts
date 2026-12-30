@@ -57,7 +57,7 @@ export async function PATCH(request: NextRequest) {
     .select("slug,is_published,published_at,display_name,private_draft")
     .eq("person_id", personId).maybeSingle();
 
-  const row: Record<string, unknown> = { person_id: personId, avatar_url: null };
+  // Keep the legacy NOT NULL database column empty; profile photos are retired from the product.\n  const row: Record<string, unknown> = { person_id: personId, avatar_url: "" };
   for (const [field, max] of Object.entries(TEXT_LIMITS)) {
     if (field in body) {
       if (typeof body[field] !== "string" || body[field].length > max) {
@@ -107,7 +107,7 @@ export async function PATCH(request: NextRequest) {
   row.published_at = isPublished ? existing?.published_at ?? new Date().toISOString() : null;
 
   const { data, error } = await admin.from("person_public_profiles").upsert(row, { onConflict: "person_id" })
-    .select("slug,display_name,headline,bio,location_label,avatar_url,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at")
+    .select("slug,display_name,headline,bio,location_label,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at")
     .single();
   if (error) {
     if (error.code === "23505") return NextResponse.json({ error: "That public profile address is already in use. Choose another." }, { status: 409 });
