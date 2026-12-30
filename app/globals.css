@@ -583,3 +583,36 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
     margin-bottom: 0;
   }
 }
+
+
+/* Auracle presence builder */
+.presence-page{min-height:100vh;background:#f7f9f6;color:#263328;padding:0 22px 56px}
+.presence-topbar{height:64px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5ebe3;max-width:1120px;margin:0 auto}
+.presence-brand{font-size:15px;font-weight:850;letter-spacing:2px;color:#315b38;text-decoration:none}
+.presence-topbar nav{display:flex;gap:18px}.presence-topbar nav a{font-size:11px;color:#657261;text-decoration:none}
+.presence-layout{width:min(920px,100%);margin:38px auto;display:grid;gap:18px}
+.presence-intro{padding:12px 2px 10px}.presence-intro h1{font-size:clamp(30px,5vw,46px);letter-spacing:-1.8px;line-height:1.08;margin:8px 0 12px;color:#263328}.presence-intro>p:not(.eyebrow){max-width:680px;color:#6d7869;font-size:13px;line-height:1.7}
+.presence-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:16px}
+.presence-actions button,.presence-actions a{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;padding:0 14px;border:1px solid #315f38;border-radius:7px;background:#315f38;color:#fff;text-decoration:none;font-size:11px;font-weight:650;cursor:pointer}
+.presence-actions .secondary{background:#fff;color:#52634e;border-color:#dce5d9}.presence-actions button:disabled{opacity:.55;cursor:not-allowed}
+.presence-state{margin-top:11px;color:#7d8979;font-size:10px}
+.presence-card{padding:20px;border:1px solid #e4eae1;border-radius:11px;background:#fff}
+.presence-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.presence-card-heading h2{margin:0;color:#344534;font-size:15px}.presence-card-heading p{margin:5px 0 0;color:#7b8677;font-size:11px;line-height:1.5}.presence-card-heading>span{font-size:10px;color:#849080}
+.presence-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.presence-form-grid label{display:block;min-width:0;color:#586653;font-size:10px;font-weight:650}
+.presence-form-grid label.wide{grid-column:1/-1}
+.presence-form-grid input,.presence-form-grid textarea,.presence-form-grid select{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #dfe6dc;border-radius:7px;background:#fff;color:#344034;font:inherit;font-size:12px;font-weight:400;line-height:1.5}
+.presence-form-grid textarea{resize:vertical}
+.presence-check{display:flex;align-items:flex-start;gap:8px;margin-top:14px;color:#53634f;font-size:10px;line-height:1.6}
+.presence-check input{margin-top:2px;accent-color:#397344}
+.presence-hint{margin:8px 0 0;color:#899385;font-size:10px;line-height:1.6}
+.presence-section-list{display:grid;gap:8px}
+.presence-section-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;border:1px solid #edf0ea;border-radius:8px;background:#fcfdfb}
+.presence-section-item>div:first-child{min-width:0}.presence-section-item strong{font-size:11px;color:#40513e}.presence-section-item p{margin:4px 0 0;color:#879181;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
+.presence-row-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}.presence-row-actions button{display:grid;place-items:center;min-width:28px;height:28px;padding:0 7px;border:1px solid #e2e8df;border-radius:6px;background:#fff;color:#5b6c57;font-size:9px;cursor:pointer}.presence-row-actions button:disabled{opacity:.35}
+.presence-editor{margin-top:16px;padding-top:16px;border-top:1px solid #edf0ea}.presence-editor h3{margin:0 0 12px;color:#40513e;font-size:12px}
+.presence-empty{padding:15px;border:1px dashed #dfe7dc;border-radius:8px;color:#879181;font-size:11px;line-height:1.6}
+.presence-error,.presence-success{margin:0;padding:11px;border-radius:7px;font-size:11px}.presence-error{background:#fff6f4;color:#a33c35}.presence-success{background:#f1f8f0;color:#397344}
+.presence-footer{text-align:center;color:#929b8e;font-size:9px;line-height:1.6;padding:12px}
+@media(max-width:640px){.presence-page{padding:0 13px 35px}.presence-layout{margin:24px auto}.presence-card{padding:15px}.presence-form-grid{grid-template-columns:1fr}.presence-form-grid label.wide{grid-column:auto}.presence-section-item{align-items:flex-start;flex-direction:column}.presence-row-actions{width:100%;justify-content:flex-end}.presence-topbar nav{gap:10px}.presence-topbar nav a{font-size:10px}}
