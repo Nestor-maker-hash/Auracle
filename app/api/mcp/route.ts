@@ -60,7 +60,8 @@ const TOOL_DEFINITIONS = [
       required: ["recipient_slug", "message"],
       additionalProperties: false
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["messages:send"] }] }
   },
   {
     name: "get_profile",
