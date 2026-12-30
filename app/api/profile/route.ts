@@ -35,7 +35,7 @@ export async function GET() {
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
   const admin = createAdminClient();
   const { data, error } = await admin.from("person_public_profiles")
-    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at,profile_field_evidence,private_draft")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at,profile_field_evidence,private_draft")
     .eq("person_id", personId).maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to load your public profile." }, { status: 500 });
   return NextResponse.json({ profile: data });
@@ -100,10 +100,11 @@ export async function PATCH(request: NextRequest) {
   }
   row.is_published = isPublished;
   row.allow_matching = allowMatching;
+  if (typeof body.allow_message_requests === "boolean") row.allow_message_requests = body.allow_message_requests;
   row.published_at = isPublished ? existing?.published_at ?? new Date().toISOString() : null;
 
   const { data, error } = await admin.from("person_public_profiles").upsert(row, { onConflict: "person_id" })
-    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at")
     .single();
   if (error) {
     if (error.code === "23505") return NextResponse.json({ error: "That public profile address is already in use. Choose another." }, { status: 409 });
