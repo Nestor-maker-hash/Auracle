@@ -314,7 +314,7 @@ async function listConversations(principal: McpPrincipal, args: Record<string, u
   if (profileError) throw new Error("CONVERSATION_PROFILE_LOOKUP_UNAVAILABLE");
   const profileById = new Map((profiles ?? []).map((profile) => [profile.person_id, profile]));
   const threadIds = visible.map((row) => row.id);
-  const { data: messages, error: messageError } = threadIds.length ? await admin.from("person_thread_messages").select("thread_id,content,sender_person_id,created_at").in("thread_id", threadIds).order("created_at", { ascending: false }) : { data: [], error: null };
+  const { data: messages, error: messageError } = threadIds.length ? await admin.from("person_thread_messages").select("thread_id,content,sender_person_id,created_at").in("thread_id", threadIds).order("created_at", { ascending: false }).limit(500) : { data: [], error: null };
   if (messageError) throw new Error("CONVERSATION_PREVIEW_UNAVAILABLE");
   const latest = new Map<string, { content: string; sender_person_id: string; created_at: string }>();
   for (const message of messages ?? []) if (!latest.has(message.thread_id)) latest.set(message.thread_id, message);
@@ -341,13 +341,12 @@ async function getConversationMessages(principal: McpPrincipal, args: Record<str
   const { data: request, error: requestError } = await admin.from("message_requests").select("status,message,created_at,sender_person_id").eq("id", thread.request_id).maybeSingle();
   if (requestError) throw new Error("CONVERSATION_STATUS_UNAVAILABLE");
   if (!request || request.status !== "accepted") throw new Error("CONVERSATION_NOT_FOUND");
-  let query = admin.from("person_thread_messages").select("id,content,sender_person_id,created_at").eq("thread_id", threadId).order("created_at", { ascending: false }).limit(limit);
+  let query = admin.from("person_thread_messages").select("id,content,sender_person_id,source_request_id,created_at").eq("thread_id", threadId).order("created_at", { ascending: false }).limit(limit);
   if (before) query = query.lt("created_at", before);
   const { data: rows, error } = await query;
   if (error) throw new Error("MESSAGE_HISTORY_UNAVAILABLE");
   const ordered = [...(rows ?? [])].reverse();
-  const initial = !before ? [{ id: "request:" + thread.request_id, content: request.message, sender_person_id: request.sender_person_id, created_at: request.created_at, isInitialRequest: true, sentByYou: request.sender_person_id === principal.personId }] : [];
-  return { conversationId: thread.id, messages: [...initial, ...ordered.map((row) => ({ ...row, isInitialRequest: false, sentByYou: row.sender_person_id === principal.personId }))], hasMore: (rows ?? []).length === limit, nextBefore: (rows ?? []).length ? rows![rows!.length - 1].created_at : null };
+  return { conversationId: thread.id, messages: ordered.map((row) => ({ ...row, isInitialRequest: row.source_request_id === thread.request_id, sentByYou: row.sender_person_id === principal.personId })), hasMore: (rows ?? []).length === limit, nextBefore: (rows ?? []).length ? rows![rows!.length - 1].created_at : null };
 }
 
 async function replyInConversation(principal: McpPrincipal, args: Record<string, unknown>) {
