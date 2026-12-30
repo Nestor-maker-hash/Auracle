@@ -10,7 +10,7 @@ type PublicProfile = {
   person_id: string; slug: string; display_name: string; headline: string; bio: string;
   location_label: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
   interests: string[]; languages: string[]; services: string[]; products: string[];
-  work_preferences: string[]; portfolio_url: string; website_url: string; vendor_enabled?: boolean;
+  work_preferences: string[]; portfolio_url: string; website_url: string; vendor_enabled?: boolean; allow_message_requests?: boolean;
 };
 
 function TagList({ title, items }: { title: string; items: string[] }) {
@@ -22,7 +22,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const admin = createAdminClient();
   const { data } = await admin.from("person_public_profiles")
-    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled")
+    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled,allow_message_requests")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
   if (!data) notFound();
   const profile = data as PublicProfile;
@@ -37,7 +37,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       <article className="public-profile-card">
         <p className="eyebrow">AURACLE MEMBER</p>
         <h1>{profile.display_name}</h1>
-        <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} />
+        {profile.allow_message_requests !== false && <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} />}
         {profile.headline && <p className="public-profile-headline">{profile.headline}</p>}
         {profile.location_label && <p className="public-profile-location">{profile.location_label}</p>}
         {profile.bio && <section className="public-profile-section"><h2>About</h2><p>{profile.bio}</p></section>}
@@ -48,7 +48,6 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         <TagList title="Interests" items={profile.interests ?? []} />
         <TagList title="Languages" items={profile.languages ?? []} />
         <TagList title="Services" items={profile.services ?? []} />
-        <TagList title="Products" items={profile.products ?? []} />
         <TagList title="Work preferences" items={profile.work_preferences ?? []} />
         {sections?.map((section) => <section className="public-profile-section" key={section.id}><h2>{section.title}</h2>{section.body && <p>{section.body}</p>}{Array.isArray(section.items) && section.items.length > 0 && <ul className="public-profile-custom-list">{section.items.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul>}</section>)}
         {profile.vendor_enabled && products && products.length > 0 && <section className="public-profile-section"><h2>Products</h2><div className="public-vendor-products">{products.map((product) => <article className="public-vendor-product" key={product.id}>{product.image_url && <img src={product.image_url} alt={product.name} loading="lazy" />}<div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<span>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)} · {String(product.availability).replaceAll("_", " ")}</span>{product.delivery_details && <small>{product.delivery_details}</small>}</div></article>)}</div></section>}
