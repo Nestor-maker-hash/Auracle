@@ -11,7 +11,7 @@ type Product = { id: string; name: string; description: string; category: string
 type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean };
 
 const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true };
-const blankSection = { section_type: "text" as const, title: "", body: "", items: [] as string[], is_public: true };
+const blankSection: Omit<Section, "id" | "sort_order"> = { section_type: "text", title: "", body: "", items: [], is_public: true };
 const blankProduct = { name: "", description: "", category: "", image_url: "", price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
 
 export default function PresencePage() {
