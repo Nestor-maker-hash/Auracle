@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Plus, Save, Store, Trash2 } from "lucide-react";
+
+type Section = { id: string; section_type: "text" | "list" | "links" | "projects"; title: string; body: string; items: string[]; sort_order: number; is_public: boolean };
+type Product = { id: string; name: string; description: string; category: string; image_url: string; price: number | null; currency: string; availability: string; delivery_details: string; is_published: boolean };
+type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean };
+
+const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", vendor_enabled: false, is_published: false, allow_matching: false };
+const blankSection = { section_type: "text" as const, title: "", body: "", items: [] as string[], is_public: true };
+const blankProduct = { name: "", description: "", category: "", image_url: "", price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
+
+export default function PresencePage() {
+  const router = useRouter();
+  const [profile, setProfile] = useState<Profile>(blankProfile);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [sectionDraft, setSectionDraft] = useState(blankSection);
+  const [productDraft, setProductDraft] = useState(blankProduct);
+  const [editingSection, setEditingSection] = useState("");
+  const [editingProduct, setEditingProduct] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function load() {
+    setLoading(true); setError("");
+    try {
+      const response = await fetch("/api/presence", { cache: "no-store" });
+      if (response.status === 401) { router.replace("/login"); return; }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to load your presence.");
+      setProfile({ ...blankProfile, ...(data.profile ?? {}) });
+      setSections(data.sections ?? []);
+      setProducts(data.products ?? []);
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load your presence."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => {
+    const supabase = createClient();
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace("/login");
+      else void load();
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
+
+  async function action(payload: Record<string, unknown>) {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/presence", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save changes.");
+      if (data.section) setSections((current) => editingSection ? current.map((item) => item.id === data.section.id ? data.section : item) : [...current, data.section].sort((a,b)=>a.sort_order-b.sort_order));
+      if (data.product) setProducts((current) => editingProduct ? current.map((item) => item.id === data.product.id ? data.product : item) : [data.product, ...current]);
+      setNotice("Saved.");
+      return data;
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save changes."); return null; }
+    finally { setSaving(false); }
+  }
+
+  async function saveProfile(publish = profile.is_published) {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...profile, is_published: publish, allow_matching: profile.allow_matching }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save profile.");
+      setProfile((current) => ({ ...current, ...data.profile }));
+      setNotice(publish ? "Your presence is published." : "Draft saved.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save profile."); }
+    finally { setSaving(false); }
+  }
+
+  async function saveSection() {
+    const data = await action({ action: "section_save", ...(editingSection ? { id: editingSection } : {}), ...sectionDraft, sort_order: editingSection ? sections.find((s)=>s.id===editingSection)?.sort_order ?? sections.length : sections.length });
+    if (data) { setSectionDraft(blankSection); setEditingSection(""); await load(); }
+  }
+  async function saveProduct() {
+    const data = await action({ action: "product_save", ...(editingProduct ? { id: editingProduct } : {}), ...productDraft, price: productDraft.price === "" ? null : Number(productDraft.price) });
+    if (data) { setProductDraft(blankProduct); setEditingProduct(""); await load(); }
+  }
+  async function moveSection(index: number, delta: number) {
+    const next = [...sections]; const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setSections(next);
+    await action({ action: "section_reorder", ids: next.map((s)=>s.id) });
+  }
+
+  if (loading) return <main className="presence-page"><p>Loading your presence…</p></main>;
+
+  return (
+    <main className="presence-page">
+      <header className="presence-topbar"><Link href="/" className="presence-brand">AURACLE</Link><nav><Link href="/settings/agents">AI agent connections</Link><Link href="/login">Account</Link></nav></header>
+      <div className="presence-layout">
+        <section className="presence-intro">
+          <p className="eyebrow">YOUR PUBLIC PRESENCE</p>
+          <h1>Build your corner of the internet.</h1>
+          <p>Create a profile, portfolio or website from sections you control. Publish when you are ready. AI agents can discover only the information you make public and discoverable.</p>
+          <div className="presence-actions"><button onClick={()=>void saveProfile(true)} disabled={saving || !profile.display_name.trim()}><Eye size={15}/> Publish presence</button><button className="secondary" onClick={()=>void saveProfile(false)} disabled={saving}><Save size={15}/> Save draft</button>{profile.is_published && profile.slug && <Link href={`/p/${profile.slug}`} target="_blank"><ExternalLink size={14}/> View public site</Link>}</div>
+          <div className="presence-state">{profile.is_published ? "Published" : "Private draft"} · {profile.allow_matching ? "Included in people discovery" : "Not included in people discovery"}</div>
+        </section>
+
+        <section className="presence-card">
+          <div className="presence-card-heading"><div><h2>Your identity</h2><p>The foundation for your profile, portfolio and website.</p></div></div>
+          <div className="presence-form-grid">
+            <label>Display name<input value={profile.display_name} onChange={(e)=>setProfile({...profile,display_name:e.target.value})} placeholder="Your name or business name"/></label>
+            <label>Website address<input value={profile.slug} onChange={(e)=>setProfile({...profile,slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,"")})} placeholder="your-name"/></label>
+            <label className="wide">Headline<input value={profile.headline} onChange={(e)=>setProfile({...profile,headline:e.target.value})} placeholder="What you do or what your business is known for"/></label>
+            <label className="wide">About<textarea rows={4} value={profile.bio} onChange={(e)=>setProfile({...profile,bio:e.target.value})} placeholder="Introduce yourself, your work, your story…"/></label>
+            <label>Location<input value={profile.location_label} onChange={(e)=>setProfile({...profile,location_label:e.target.value})} placeholder="City, region or remote"/></label>
+          </div>
+          <label className="presence-check"><input type="checkbox" checked={profile.allow_matching} onChange={(e)=>setProfile({...profile,allow_matching:e.target.checked})}/> Let AI agents discover my published profile for relevant people searches.</label>
+          <p className="presence-hint">Publishing and discovery are separate. Turning discovery off keeps your published website visible but removes it from people-search results.</p>
+        </section>
+
+        <section className="presence-card">
+          <div className="presence-card-heading"><div><h2>Build your pages</h2><p>Add, edit and arrange sections to shape your portfolio or website.</p></div><span>{sections.length} sections</span></div>
+          <div className="presence-section-list">
+            {sections.map((section,index)=><article className="presence-section-item" key={section.id}>
+              <div><strong>{section.title}</strong><p>{section.section_type} · {section.is_public ? "Public" : "Hidden"} · {section.body.slice(0,100) || section.items.join(", ").slice(0,100)}</p></div>
+              <div className="presence-row-actions"><button aria-label="Move section up" onClick={()=>void moveSection(index,-1)} disabled={index===0}><ArrowUp size={14}/></button><button aria-label="Move section down" onClick={()=>void moveSection(index,1)} disabled={index===sections.length-1}><ArrowDown size={14}/></button><button onClick={()=>{setEditingSection(section.id);setSectionDraft({section_type:section.section_type,title:section.title,body:section.body,items:section.items??[],is_public:section.is_public});}} >Edit</button><button aria-label="Delete section" onClick={async()=>{await action({action:"section_delete",id:section.id});await load();}}><Trash2 size={14}/></button></div>
+            </article>)}
+            {!sections.length && <p className="presence-empty">Your custom sections will appear here. Add a story, project, service, gallery or any other content.</p>}
+          </div>
+          <div className="presence-editor">
+            <h3>{editingSection ? "Edit section" : "Add a section"}</h3>
+            <div className="presence-form-grid">
+              <label>Section title<input value={sectionDraft.title} onChange={(e)=>setSectionDraft({...sectionDraft,title:e.target.value})} placeholder="Projects, My story, What I offer…"/></label>
+              <label>Section type<select value={sectionDraft.section_type} onChange={(e)=>setSectionDraft({...sectionDraft,section_type:e.target.value as Section["section_type"]})}><option value="text">Text</option><option value="list">List</option><option value="projects">Projects</option><option value="links">Links</option></select></label>
+              <label className="wide">Description<textarea rows={3} value={sectionDraft.body} onChange={(e)=>setSectionDraft({...sectionDraft,body:e.target.value})} placeholder="Describe this part of your work…"/></label>
+              <label className="wide">Items (one per line)<textarea rows={3} value={sectionDraft.items.join("\n")} onChange={(e)=>setSectionDraft({...sectionDraft,items:e.target.value.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,50)})} placeholder="Project one&#10;Project two&#10;Certification…"/></label>
+            </div>
+            <label className="presence-check"><input type="checkbox" checked={sectionDraft.is_public} onChange={(e)=>setSectionDraft({...sectionDraft,is_public:e.target.checked})}/> Show this section publicly</label>
+            <div className="presence-actions"><button onClick={()=>void saveSection()} disabled={saving || !sectionDraft.title.trim()}><Plus size={15}/> {saving?"Saving…":"Save section"}</button>{editingSection && <button className="secondary" onClick={()=>{setEditingSection("");setSectionDraft(blankSection);}}>Cancel edit</button>}</div>
+          </div>
+        </section>
+
+        <section className="presence-card">
+          <div className="presence-card-heading"><div><h2>Vendor showcase</h2><p>Product showcasing is available only to vendor-enabled accounts.</p></div><Store size={19}/></div>
+          <label className="presence-check"><input type="checkbox" checked={profile.vendor_enabled} onChange={async(e)=>{const enabled=e.target.checked;setProfile({...profile,vendor_enabled:enabled});await action({action:"vendor_enable",enabled});}}/> Enable vendor product showcase</label>
+          {!profile.vendor_enabled ? <p className="presence-hint">Turn this on to create a public catalogue of products you sell. Personal profiles do not display product catalogues.</p> : <>
+            <div className="presence-section-list">{products.map((product)=><article className="presence-section-item" key={product.id}>
+              <div><strong>{product.name}</strong><p>{product.category || "Uncategorised"} · {product.price === null ? "Price on request" : `${product.currency} ${product.price}`} · {product.is_published ? "Published" : "Draft"}</p></div>
+              <div className="presence-row-actions"><button onClick={()=>{setEditingProduct(product.id);setProductDraft({name:product.name,description:product.description,category:product.category,image_url:product.image_url,price:product.price===null?"":String(product.price),currency:product.currency,availability:product.availability,delivery_details:product.delivery_details,is_published:product.is_published});}}>Edit</button><button onClick={async()=>{await action({action:"product_delete",id:product.id});await load();}} aria-label="Delete product"><Trash2 size={14}/></button></div>
+            </article>)}</div>
+            <div className="presence-editor"><h3>{editingProduct?"Edit product":"Add a product"}</h3><div className="presence-form-grid">
+              <label>Product name<input value={productDraft.name} onChange={(e)=>setProductDraft({...productDraft,name:e.target.value})} placeholder="Product name"/></label>
+              <label>Category<input value={productDraft.category} onChange={(e)=>setProductDraft({...productDraft,category:e.target.value})} placeholder="Category"/></label>
+              <label className="wide">Description<textarea rows={3} value={productDraft.description} onChange={(e)=>setProductDraft({...productDraft,description:e.target.value})}/></label>
+              <label>Image URL (HTTPS)<input value={productDraft.image_url} onChange={(e)=>setProductDraft({...productDraft,image_url:e.target.value})} placeholder="https://…"/></label>
+              <label>Price<input type="number" min="0" step="0.01" value={productDraft.price} onChange={(e)=>setProductDraft({...productDraft,price:e.target.value})} placeholder="Optional"/></label>
+              <label>Currency<input value={productDraft.currency} maxLength={3} onChange={(e)=>setProductDraft({...productDraft,currency:e.target.value.toUpperCase()})}/></label>
+              <label>Availability<select value={productDraft.availability} onChange={(e)=>setProductDraft({...productDraft,availability:e.target.value})}><option value="available">Available</option><option value="limited">Limited</option><option value="out_of_stock">Out of stock</option><option value="made_to_order">Made to order</option><option value="unknown">Unknown</option></select></label>
+              <label className="wide">Delivery details<input value={productDraft.delivery_details} onChange={(e)=>setProductDraft({...productDraft,delivery_details:e.target.value})} placeholder="Delivery areas, collection or shipping…"/></label>
+            </div>
+            <label className="presence-check"><input type="checkbox" checked={productDraft.is_published} onChange={(e)=>setProductDraft({...productDraft,is_published:e.target.checked})}/> Publish this product</label>
+            <div className="presence-actions"><button onClick={()=>void saveProduct()} disabled={saving || !productDraft.name.trim()}><Save size={15}/>{saving?"Saving…":"Save product"}</button>{editingProduct&&<button className="secondary" onClick={()=>{setEditingProduct("");setProductDraft(blankProduct);}}>Cancel edit</button>}</div>
+            </div>
+          </>}
+        </section>
+        {error && <p className="presence-error" role="alert">{error}</p>}{notice && <p className="presence-success" role="status">{notice}</p>}
+        <footer className="presence-footer">Your content is yours. Publish only what you want to share. Auracle does not independently verify product availability or profile claims.</footer>
+      </div>
+    </main>
+  );
+}
