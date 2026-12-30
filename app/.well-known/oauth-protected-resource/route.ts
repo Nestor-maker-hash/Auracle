@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
+import { MCP_SCOPES } from "@/lib/mcp/auth";
 
 export const dynamic = "force-dynamic";
 
