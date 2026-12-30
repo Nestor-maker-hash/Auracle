@@ -22,7 +22,7 @@ export async function GET() {
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
   const admin = createAdminClient();
   const [{ data: profile, error: profileError }, { data: sections, error: sectionsError }, { data: products, error: productsError }] = await Promise.all([
-    admin.from("person_public_profiles").select("slug,display_name,headline,bio,location_label,avatar_url,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled,is_published,allow_matching,allow_message_requests").eq("person_id", personId).maybeSingle(),
+    admin.from("person_public_profiles").select("slug,display_name,headline,bio,location_label,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled,is_published,allow_matching,allow_message_requests").eq("person_id", personId).maybeSingle(),
     admin.from("person_presence_sections").select("id,section_type,title,body,items,sort_order,is_public").eq("person_id", personId).order("sort_order"),
     admin.from("vendor_products").select("id,name,description,category,image_url,image_urls,price,currency,availability,delivery_details,specifications,is_published,created_at,updated_at").eq("vendor_person_id", personId).order("updated_at", { ascending: false }),
   ]);
