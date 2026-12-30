@@ -116,7 +116,7 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
   const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(20, Math.max(1, args.limit)) : 10;
   const admin = createAdminClient();
   const profilesQuery = admin.from("person_public_profiles")
-    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,allow_message_requests")
     .eq("is_published", true).eq("allow_matching", true);
   const { data, error } = principal
     ? await profilesQuery.neq("person_id", principal.personId).limit(1000)
@@ -153,7 +153,8 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
       matchedCapabilities: matched,
       source: "Auracle published profile",
       identityConfidence: "member_profile",
-      contactPermission: "message request required; no direct message sent"
+      acceptsMessageRequests: profile.allow_message_requests !== false,
+      contactPermission: profile.allow_message_requests === false ? "recipient is not accepting message requests" : "message request required; no direct message sent"
     }));
 
   return {
