@@ -61,7 +61,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         <TagList title="Services" items={profile.services ?? []} />
         <TagList title="Work preferences" items={profile.work_preferences ?? []} />
         {sections?.map((section) => <section className="public-profile-section" key={section.id}><h2>{section.title}</h2>{section.body && <p>{section.body}</p>}{Array.isArray(section.items) && section.items.length > 0 && (section.section_type === "links" ? <div className="public-profile-links">{section.items.map((item: string, index: number) => { const parts = item.split("|").map((part) => part.trim()); const label = parts.length > 1 ? parts[0] : item; const raw = parts.length > 1 ? parts.slice(1).join("|") : item; let href = ""; try { href = new URL(raw.startsWith("https://") || raw.startsWith("http://") ? raw : `https://${raw}`).toString(); } catch { /* Leave invalid entries as plain text. */ } return href ? <a key={index} href={href} target="_blank" rel="noreferrer">{label}</a> : <span key={index}>{item}</span>; })}</div> : <ul className="public-profile-custom-list">{section.items.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul>)}</section>)}
-        {profile.vendor_enabled && products && <section className="marketplace-section">
+        {profile.vendor_enabled && products && <section className="marketplace-section" id="products">
           <div className="market-section-heading"><h2>Explore products</h2><span>{products.length} products</span></div>
           {products.length ? <div className="market-product-grid">{products.map((product) => {
             const images = product.image_urls?.length ? product.image_urls : (product.image_url ? [product.image_url] : []);
