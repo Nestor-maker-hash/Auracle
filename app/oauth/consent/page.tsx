@@ -45,7 +45,7 @@ export default async function OAuthConsentPage({ searchParams }: ConsentPageProp
               {requestedScopes.map((scope) => <li key={scope}>{scope}</li>)}
             </ul>
           ) : <p className="mt-2 text-sm text-neutral-600">No additional profile scopes requested.</p>}
-          <p className="mt-3 text-sm leading-6 text-neutral-600">This integration currently supports read-only people discovery. It cannot send messages, negotiate, accept offers or spend money.</p>
+          <p className="mt-3 text-sm leading-6 text-neutral-600">After approval, this integration can search public Auracle profiles and send message requests when you explicitly ask your AI assistant to contact someone. Recipients must accept before a conversation opens. It cannot negotiate, accept offers or spend money.</p>
         </div>
         <form action="/api/oauth/decision" method="POST" className="mt-7 flex flex-col gap-3">
           <input type="hidden" name="authorization_id" value={authorizationId} />
