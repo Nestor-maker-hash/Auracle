@@ -8,9 +8,9 @@ import { ArrowDown, ArrowUp, ExternalLink, Eye, Plus, Save, Store, Trash2 } from
 
 type Section = { id: string; section_type: "text" | "list" | "links" | "projects"; title: string; body: string; items: string[]; sort_order: number; is_public: boolean };
 type Product = { id: string; name: string; description: string; category: string; image_url: string; price: number | null; currency: string; availability: string; delivery_details: string; is_published: boolean };
-type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean };
+type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; avatar_url: string; cover_image_url: string; cover_palette: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean };
 
-const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true };
+const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", avatar_url: "", cover_image_url: "", cover_palette: "emerald-glass", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true };
 const blankSection: Omit<Section, "id" | "sort_order"> = { section_type: "text", title: "", body: "", items: [], is_public: true };
 const blankProduct = { name: "", description: "", category: "", image_url: "", price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
 
@@ -21,6 +21,7 @@ export default function PresencePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [sectionDraft, setSectionDraft] = useState(blankSection);
   const [productDraft, setProductDraft] = useState(blankProduct);
+  const [batchProducts, setBatchProducts] = useState([{ ...blankProduct }]);
   const [editingSection, setEditingSection] = useState("");
   const [editingProduct, setEditingProduct] = useState("");
   const [loading, setLoading] = useState(true);
@@ -80,6 +81,12 @@ export default function PresencePage() {
     const data = await action({ action: "section_save", ...(editingSection ? { id: editingSection } : {}), ...sectionDraft, sort_order: editingSection ? sections.find((s)=>s.id===editingSection)?.sort_order ?? sections.length : sections.length });
     if (data) { setSectionDraft(blankSection); setEditingSection(""); await load(); }
   }
+  async function saveProductsBatch() {
+    const ready = batchProducts.filter((item) => item.name.trim());
+    if (!ready.length) { setError("Add a name to at least one product."); return; }
+    const data = await action({ action: "products_save", products: ready.map((item) => ({ ...item, price: item.price === "" ? null : Number(item.price) })) });
+    if (data) { setBatchProducts([{ ...blankProduct }]); await load(); }
+  }
   async function saveProduct() {
     const data = await action({ action: "product_save", ...(editingProduct ? { id: editingProduct } : {}), ...productDraft, price: productDraft.price === "" ? null : Number(productDraft.price) });
     if (data) { setProductDraft(blankProduct); setEditingProduct(""); await load(); }
@@ -115,6 +122,18 @@ export default function PresencePage() {
             <label className="wide">About<textarea rows={4} value={profile.bio} onChange={(e)=>setProfile({...profile,bio:e.target.value})} placeholder="Introduce yourself, your work, your story…"/></label>
             <label>Location<input value={profile.location_label} onChange={(e)=>setProfile({...profile,location_label:e.target.value})} placeholder="City, region or remote"/></label>
           </div>
+          <div className="presence-photo-editor">
+            <div className="presence-photo-heading"><div><h3>Profile and cover photos</h3><p>Use HTTPS image links. Your cover photo sits beneath the selected glass treatment.</p></div></div>
+            <div className="presence-form-grid">
+              <label>Profile photo URL<input value={profile.avatar_url} onChange={(e)=>setProfile({...profile,avatar_url:e.target.value})} placeholder="https://…"/></label>
+              <label>Cover photo URL<input value={profile.cover_image_url} onChange={(e)=>setProfile({...profile,cover_image_url:e.target.value})} placeholder="https://…"/></label>
+              <label>Cover colour palette<select value={profile.cover_palette || "emerald-glass"} onChange={(e)=>setProfile({...profile,cover_palette:e.target.value})}><option value="emerald-glass">Emerald glass (default)</option><option value="forest-glass">Forest glass</option><option value="midnight-glass">Midnight glass</option><option value="rose-glass">Rose glass</option><option value="sand-glass">Sand glass</option></select></label>
+            </div>
+            <div className={"presence-cover-preview " + (profile.cover_palette || "emerald-glass")} style={profile.cover_image_url ? { backgroundImage: "linear-gradient(115deg, rgba(5,45,29,.58), rgba(8,65,42,.2)), url(\"" + profile.cover_image_url.replace(/[\"\\\\]/g, "") + "\")" } : undefined}>
+              <div className="presence-cover-glass"><span>YOUR COVER</span><strong>{profile.display_name || "Your name or brand"}</strong><small>{profile.headline || "A space that represents your work."}</small></div>
+              <div className="presence-avatar-preview">{profile.avatar_url ? <img src={profile.avatar_url} alt="Profile preview"/> : (profile.display_name.trim().charAt(0).toUpperCase() || "A")}</div>
+            </div>
+          </div>
           <label className="presence-check"><input type="checkbox" checked={profile.allow_matching} onChange={(e)=>setProfile({...profile,allow_matching:e.target.checked})}/> Let AI agents discover my published profile for relevant people searches.</label>
           <label className="presence-check"><input type="checkbox" checked={profile.allow_message_requests} onChange={(e)=>setProfile({...profile,allow_message_requests:e.target.checked})}/> Allow people and AI agents to send me message requests.</label><p className="presence-hint">Publishing and discovery are separate. Turning discovery off keeps your published website visible but removes it from people-search results. Turning off message requests prevents new enquiries.</p>
         </section>
@@ -149,7 +168,19 @@ export default function PresencePage() {
               <div><strong>{product.name}</strong><p>{product.category || "Uncategorised"} · {product.price === null ? "Price on request" : `${product.currency} ${product.price}`} · {product.is_published ? "Published" : "Draft"}</p></div>
               <div className="presence-row-actions"><button onClick={()=>{setEditingProduct(product.id);setProductDraft({name:product.name,description:product.description,category:product.category,image_url:product.image_url,price:product.price===null?"":String(product.price),currency:product.currency,availability:product.availability,delivery_details:product.delivery_details,is_published:product.is_published});}}>Edit</button><button onClick={async()=>{await action({action:"product_delete",id:product.id});await load();}} aria-label="Delete product"><Trash2 size={14}/></button></div>
             </article>)}</div>
-            <div className="presence-editor"><h3>{editingProduct?"Edit product":"Add a product"}</h3><div className="presence-form-grid">
+            {!editingProduct && <div className="presence-editor"><div className="presence-photo-heading"><div><h3>Add multiple products</h3><p>Prepare several catalogue items and save them together.</p></div><button type="button" className="presence-row-add" onClick={()=>setBatchProducts((items)=>[...items,{...blankProduct}])}><Plus size={14}/> Add another</button></div>
+              {batchProducts.map((item,index)=><div className="presence-batch-product" key={index}><div className="presence-batch-heading"><strong>Product {index+1}</strong>{batchProducts.length>1&&<button type="button" onClick={()=>setBatchProducts((items)=>items.filter((_,i)=>i!==index))}>Remove</button>}</div><div className="presence-form-grid">
+                <label>Product name<input value={item.name} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,name:e.target.value}:x))} placeholder="Product name"/></label>
+                <label>Category<input value={item.category} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,category:e.target.value}:x))} placeholder="Category"/></label>
+                <label className="wide">Description<textarea rows={2} value={item.description} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,description:e.target.value}:x))}/></label>
+                <label>Image URL (HTTPS)<input value={item.image_url} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,image_url:e.target.value}:x))} placeholder="https://…"/></label>
+                <label>Price<input type="number" min="0" step="0.01" value={item.price} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,price:e.target.value}:x))} placeholder="Optional"/></label>
+                <label>Currency<input value={item.currency} maxLength={3} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,currency:e.target.value.toUpperCase()}:x))}/></label>
+                <label>Availability<select value={item.availability} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,availability:e.target.value}:x))}><option value="available">Available</option><option value="limited">Limited</option><option value="out_of_stock">Out of stock</option><option value="made_to_order">Made to order</option><option value="unknown">Unknown</option></select></label>
+                <label className="wide">Delivery details<input value={item.delivery_details} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,delivery_details:e.target.value}:x))} placeholder="Delivery areas, collection or shipping…"/></label></div>
+                <label className="presence-check"><input type="checkbox" checked={item.is_published} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,is_published:e.target.checked}:x))}/> Publish this product</label></div>)}
+              <div className="presence-actions"><button onClick={()=>void saveProductsBatch()} disabled={saving || !batchProducts.some((item)=>item.name.trim())}><Save size={15}/>{saving?"Saving…":`Save ${batchProducts.filter((item)=>item.name.trim()).length || ""} products`}</button></div></div>}
+            <div className="presence-editor"><h3>{editingProduct?"Edit product":"Edit a saved product"}</h3><div className="presence-form-grid">
               <label>Product name<input value={productDraft.name} onChange={(e)=>setProductDraft({...productDraft,name:e.target.value})} placeholder="Product name"/></label>
               <label>Category<input value={productDraft.category} onChange={(e)=>setProductDraft({...productDraft,category:e.target.value})} placeholder="Category"/></label>
               <label className="wide">Description<textarea rows={3} value={productDraft.description} onChange={(e)=>setProductDraft({...productDraft,description:e.target.value})}/></label>
