@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest) {
 
   const admin = createAdminClient();
   const { data: existing } = await admin.from("person_public_profiles")
-    .select("slug,is_published,published_at,display_name,private_draft")
+    .select("slug,is_published,published_at,display_name,private_draft,allow_matching")
     .eq("person_id", personId).maybeSingle();
 
   // Keep the legacy NOT NULL database column empty; profile photos are retired from the product.
@@ -92,7 +92,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const isPublished = typeof body.is_published === "boolean" ? body.is_published : existing?.is_published ?? false;
-  const allowMatching = typeof body.allow_matching === "boolean" ? body.allow_matching : false;
+  const allowMatching = typeof body.allow_matching === "boolean" ? body.allow_matching : existing?.allow_matching ?? false;
   if (isPublished && !displayName.trim()) {
     return NextResponse.json({ error: "Add a display name before publishing your profile." }, { status: 400 });
   }
@@ -107,9 +107,13 @@ export async function PATCH(request: NextRequest) {
   if (typeof body.allow_message_requests === "boolean") row.allow_message_requests = body.allow_message_requests;
   row.published_at = isPublished ? existing?.published_at ?? new Date().toISOString() : null;
 
-  const { data, error } = await admin.from("person_public_profiles").upsert(row, { onConflict: "person_id" })
-    .select("slug,display_name,headline,bio,location_label,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at")
-    .single();
+  const selectedFields = "slug,display_name,headline,bio,location_label,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at";
+  // Existing profiles must be updated with only supplied fields. Upserting a partial row
+  // replaces omitted columns with database defaults and can erase the saved identity.
+  const savedResult = existing
+    ? await admin.from("person_public_profiles").update(row).eq("person_id", personId).select(selectedFields).single()
+    : await admin.from("person_public_profiles").insert(row).select(selectedFields).single();
+  const { data, error } = savedResult;
   if (error) {
     if (error.code === "23505") return NextResponse.json({ error: "That public profile address is already in use. Choose another." }, { status: 409 });
     return NextResponse.json({ error: "Unable to save your public profile." }, { status: 500 });
