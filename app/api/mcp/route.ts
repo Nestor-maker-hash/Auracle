@@ -128,7 +128,7 @@ async function discover(principal: McpPrincipal | null, args: Record<string, unk
     const haystack = [profile.display_name, profile.headline, profile.bio, profile.experience_summary,
       profile.location_label, profile.experience_level, profile.availability,
       ...(profile.skills ?? []), ...(profile.interests ?? []),
-      ...(profile.services ?? []), ...(profile.products ?? []), ...(profile.work_preferences ?? [])]
+      ...(profile.services ?? []), ...(profile.work_preferences ?? [])]
       .filter(Boolean).join(" ").toLowerCase();
     const matched = terms.filter((term) => matchesRole(haystack, term) || matchesSkill(haystack, term));
     return { profile, matched, score: Math.round((matched.length / terms.length) * 100) };
@@ -217,12 +217,13 @@ async function sendMessage(principal: McpPrincipal, args: Record<string, unknown
 
   const admin = createAdminClient();
   const { data: recipient, error: recipientError } = await admin.from("person_public_profiles")
-    .select("person_id,display_name,slug")
+    .select("person_id,display_name,slug,allow_message_requests")
     .eq("slug", recipientSlug)
     .eq("is_published", true)
     .maybeSingle();
   if (recipientError) throw new Error("RECIPIENT_LOOKUP_UNAVAILABLE");
   if (!recipient) throw new Error("RECIPIENT_NOT_FOUND");
+  if (recipient.allow_message_requests === false) throw new Error("RECIPIENT_NOT_ACCEPTING_MESSAGES");
   if (recipient.person_id === principal.personId) throw new Error("CANNOT_MESSAGE_SELF");
 
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
