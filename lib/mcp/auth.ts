@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { validateOAuthMcpClaims } from "@/lib/mcp/oauth-claims";
 
-export const MCP_SCOPES = ["discovery:read", "messages:send"] as const;
+export const MCP_SCOPES = ["discovery:read", "messages:read", "messages:send"] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 export type McpPrincipal = { tokenId: string; personId: string; scopes: McpScope[]; clientName: string };
@@ -48,6 +48,7 @@ async function authenticateOAuthToken(token: string): Promise<McpPrincipal | nul
   if (accountError || !account?.person_id) return null;
   const requestedScopes = typeof validatedClaims.scope === "string" ? validatedClaims.scope.split(/\s+/) : [];
   const scopes: McpScope[] = ["discovery:read"];
+  if (requestedScopes.includes("messages:read")) scopes.push("messages:read");
   if (requestedScopes.includes("messages:send")) scopes.push("messages:send");
   return { tokenId: "oauth:" + clientId, personId: account.person_id, scopes, clientName: "Authorized OAuth client" };
 }
