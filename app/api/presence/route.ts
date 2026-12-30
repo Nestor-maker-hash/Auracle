@@ -22,7 +22,7 @@ export async function GET() {
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
   const admin = createAdminClient();
   const [{ data: profile, error: profileError }, { data: sections, error: sectionsError }, { data: products, error: productsError }] = await Promise.all([
-    admin.from("person_public_profiles").select("slug,display_name,vendor_enabled,is_published,allow_matching,allow_message_requests").eq("person_id", personId).maybeSingle(),
+    admin.from("person_public_profiles").select("slug,display_name,avatar_url,cover_image_url,cover_palette,vendor_enabled,is_published,allow_matching,allow_message_requests").eq("person_id", personId).maybeSingle(),
     admin.from("person_presence_sections").select("id,section_type,title,body,items,sort_order,is_public").eq("person_id", personId).order("sort_order"),
     admin.from("vendor_products").select("id,name,description,category,image_url,price,currency,availability,delivery_details,specifications,is_published,created_at,updated_at").eq("vendor_person_id", personId).order("updated_at", { ascending: false }),
   ]);
@@ -80,6 +80,23 @@ export async function PATCH(request: NextRequest) {
       if (error) return NextResponse.json({ error: "Unable to update section order." }, { status: 500 });
     }
     return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "products_save") {
+    const { data: profile } = await admin.from("person_public_profiles").select("vendor_enabled").eq("person_id", personId).maybeSingle();
+    if (!profile?.vendor_enabled) return NextResponse.json({ error: "Product showcases are available only to vendor-enabled accounts." }, { status: 403 });
+    if (!Array.isArray(body.products) || body.products.length < 1 || body.products.length > 40) return NextResponse.json({ error: "Add between 1 and 40 products per batch." }, { status: 400 });
+    const rows: Record<string, unknown>[] = [];
+    for (const item of body.products) {
+      if (!record(item)) return NextResponse.json({ error: "One of the product entries is invalid." }, { status: 400 });
+      const name = str(item.name, 160), imageUrl = str(item.image_url, 1000);
+      const price = item.price === "" || item.price === null || item.price === undefined ? null : Number(item.price);
+      if (!name || (price !== null && (!Number.isFinite(price) || price < 0)) || !safeHttps(imageUrl)) return NextResponse.json({ error: "Every product needs a name and valid price and HTTPS image URL." }, { status: 400 });
+      rows.push({ vendor_person_id: personId, name, description: str(item.description, 4000), category: str(item.category, 100), image_url: imageUrl, price, currency: str(item.currency, 3).toUpperCase() || "NGN", availability: ["available","limited","out_of_stock","made_to_order","unknown"].includes(String(item.availability)) ? item.availability : "unknown", delivery_details: str(item.delivery_details, 1000), is_published: item.is_published === true, specifications: {} });
+    }
+    const { data, error } = await admin.from("vendor_products").insert(rows).select("id,name,description,category,image_url,price,currency,availability,delivery_details,specifications,is_published");
+    if (error || !data) return NextResponse.json({ error: "Unable to save this product batch." }, { status: 500 });
+    return NextResponse.json({ products: data, count: data.length });
   }
 
   if (body.action === "product_save" || body.action === "product_delete") {
