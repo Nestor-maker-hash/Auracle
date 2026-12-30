@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AURACLE — Find the right people",
-  description: "One conversation to find the people, products, services and opportunities you need.",
+  title: "AURACLE — Build your presence",
+  description: "Build a profile, portfolio or website. Showcase vendor products. Get discovered and connected by AI agents.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

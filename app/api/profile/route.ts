@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 const ARRAY_FIELDS = ["skills", "interests", "languages", "services", "products", "work_preferences"] as const;
 const TEXT_LIMITS = {
-  display_name: 100, headline: 160, bio: 3000, location_label: 120,
+  display_name: 100, headline: 160, bio: 3000, location_label: 120, cover_image_url: 1000, cover_palette: 40,
   experience_summary: 2000, experience_level: 120, availability: 200, portfolio_url: 500, website_url: 500,
 } as const;
 
@@ -35,7 +35,7 @@ export async function GET() {
   if (!personId) return NextResponse.json({ error: "Person identity is not provisioned yet." }, { status: 409 });
   const admin = createAdminClient();
   const { data, error } = await admin.from("person_public_profiles")
-    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at,profile_field_evidence,private_draft")
+    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at,profile_field_evidence,private_draft")
     .eq("person_id", personId).maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to load your public profile." }, { status: 500 });
   return NextResponse.json({ profile: data });
@@ -54,10 +54,11 @@ export async function PATCH(request: NextRequest) {
 
   const admin = createAdminClient();
   const { data: existing } = await admin.from("person_public_profiles")
-    .select("slug,is_published,published_at,display_name,private_draft")
+    .select("slug,is_published,published_at,display_name,private_draft,allow_matching")
     .eq("person_id", personId).maybeSingle();
 
-  const row: Record<string, unknown> = { person_id: personId };
+  // Keep the legacy NOT NULL database column empty; profile photos are retired from the product.
+  const row: Record<string, unknown> = { person_id: personId, avatar_url: "" };
   for (const [field, max] of Object.entries(TEXT_LIMITS)) {
     if (field in body) {
       if (typeof body[field] !== "string" || body[field].length > max) {
@@ -81,6 +82,9 @@ export async function PATCH(request: NextRequest) {
   if (slug.length < 3) return NextResponse.json({ error: "Choose a profile name with at least three characters." }, { status: 400 });
   row.slug = slug;
 
+  const cover = typeof row.cover_image_url === "string" ? row.cover_image_url : "";
+  if (!safeUrl(cover)) return NextResponse.json({ error: "Cover photos must use HTTPS." }, { status: 400 });
+  if ("cover_palette" in row && !["emerald-glass","forest-glass","midnight-glass","rose-glass","sand-glass"].includes(String(row.cover_palette))) return NextResponse.json({ error: "Choose a valid cover colour palette." }, { status: 400 });
   const portfolio = typeof row.portfolio_url === "string" ? row.portfolio_url : "";
   const website = typeof row.website_url === "string" ? row.website_url : "";
   if (!safeUrl(portfolio) || !safeUrl(website)) {
@@ -88,7 +92,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const isPublished = typeof body.is_published === "boolean" ? body.is_published : existing?.is_published ?? false;
-  const allowMatching = typeof body.allow_matching === "boolean" ? body.allow_matching : false;
+  const allowMatching = typeof body.allow_matching === "boolean" ? body.allow_matching : existing?.allow_matching ?? false;
   if (isPublished && !displayName.trim()) {
     return NextResponse.json({ error: "Add a display name before publishing your profile." }, { status: 400 });
   }
@@ -100,11 +104,16 @@ export async function PATCH(request: NextRequest) {
   }
   row.is_published = isPublished;
   row.allow_matching = allowMatching;
+  if (typeof body.allow_message_requests === "boolean") row.allow_message_requests = body.allow_message_requests;
   row.published_at = isPublished ? existing?.published_at ?? new Date().toISOString() : null;
 
-  const { data, error } = await admin.from("person_public_profiles").upsert(row, { onConflict: "person_id" })
-    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,published_at,updated_at")
-    .single();
+  const selectedFields = "slug,display_name,headline,bio,location_label,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at";
+  // Existing profiles must be updated with only supplied fields. Upserting a partial row
+  // replaces omitted columns with database defaults and can erase the saved identity.
+  const savedResult = existing
+    ? await admin.from("person_public_profiles").update(row).eq("person_id", personId).select(selectedFields).single()
+    : await admin.from("person_public_profiles").insert(row).select(selectedFields).single();
+  const { data, error } = savedResult;
   if (error) {
     if (error.code === "23505") return NextResponse.json({ error: "That public profile address is already in use. Choose another." }, { status: 409 });
     return NextResponse.json({ error: "Unable to save your public profile." }, { status: 500 });

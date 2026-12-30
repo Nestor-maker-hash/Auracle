@@ -8,9 +8,9 @@ export const runtime = "nodejs";
 
 type PublicProfile = {
   person_id: string; slug: string; display_name: string; headline: string; bio: string;
-  location_label: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
+  location_label: string; cover_image_url?: string; cover_palette?: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
   interests: string[]; languages: string[]; services: string[]; products: string[];
-  work_preferences: string[]; portfolio_url: string; website_url: string;
+  work_preferences: string[]; portfolio_url: string; website_url: string; vendor_enabled?: boolean; allow_message_requests?: boolean;
 };
 
 function TagList({ title, items }: { title: string; items: string[] }) {
@@ -22,19 +22,24 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const admin = createAdminClient();
   const { data } = await admin.from("person_public_profiles")
-    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .select("person_id,slug,display_name,headline,bio,location_label,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled,allow_message_requests")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
   if (!data) notFound();
   const profile = data as PublicProfile;
+  const [{ data: sections }, { data: products }] = await Promise.all([
+    admin.from("person_presence_sections").select("id,section_type,title,body,items").eq("person_id", profile.person_id).eq("is_public", true).order("sort_order"),
+    profile.vendor_enabled ? admin.from("vendor_products").select("id,name,description,category,image_url,image_urls,price,currency,availability,delivery_details").eq("vendor_person_id", profile.person_id).eq("is_published", true).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  ]);
 
   return (
     <main className="public-profile-page">
-      <header className="public-profile-brand"><Link href="/">AURACLE</Link><span>PUBLIC PROFILE</span></header>
-      <article className="public-profile-card">
-        <p className="eyebrow">AURACLE MEMBER</p>
-        <h1>{profile.display_name}</h1>
-        <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} />
-        {profile.headline && <p className="public-profile-headline">{profile.headline}</p>}
+      {!profile.vendor_enabled && <header className="public-profile-brand"><Link href="/">AURACLE</Link><span>PUBLIC PROFILE</span></header>}
+      <article className={`public-profile-card public-profile-card--${profile.cover_palette || "emerald-glass"}`}>
+        <div className="public-profile-cover" style={profile.cover_image_url ? { backgroundImage: `url("${profile.cover_image_url.replace(/["\\]/g, "")}")` } : undefined}>
+          {profile.cover_image_url && <a className="public-profile-cover-expand" href={profile.cover_image_url} target="_blank" rel="noreferrer" aria-label="Open full-size cover photo" />}
+          <div className="public-profile-cover-glass"><p className="eyebrow">AURACLE MEMBER</p><h1>{profile.display_name}</h1>{profile.headline && <p>{profile.headline}</p>}</div>
+        </div>
+        {profile.allow_message_requests !== false && <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} buttonLabel="Message me" />}
         {profile.location_label && <p className="public-profile-location">{profile.location_label}</p>}
         {profile.bio && <section className="public-profile-section"><h2>About</h2><p>{profile.bio}</p></section>}
         {profile.experience_level && <section className="public-profile-section"><h2>Experience level</h2><p>{profile.experience_level}</p></section>}
@@ -44,8 +49,27 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         <TagList title="Interests" items={profile.interests ?? []} />
         <TagList title="Languages" items={profile.languages ?? []} />
         <TagList title="Services" items={profile.services ?? []} />
-        <TagList title="Products" items={profile.products ?? []} />
         <TagList title="Work preferences" items={profile.work_preferences ?? []} />
+        {sections?.map((section) => <section className="public-profile-section" key={section.id}><h2>{section.title}</h2>{section.body && <p>{section.body}</p>}{Array.isArray(section.items) && section.items.length > 0 && (section.section_type === "links" ? <div className="public-profile-links">{section.items.map((item: string, index: number) => { const parts = item.split("|").map((part) => part.trim()); const label = parts.length > 1 ? parts[0] : item; const raw = parts.length > 1 ? parts.slice(1).join("|") : item; let href = ""; try { href = new URL(raw.startsWith("https://") || raw.startsWith("http://") ? raw : `https://${raw}`).toString(); } catch { /* Leave invalid entries as plain text. */ } return href ? <a key={index} href={href} target="_blank" rel="noreferrer">{label}</a> : <span key={index}>{item}</span>; })}</div> : <ul className="public-profile-custom-list">{section.items.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul>)}</section>)}
+        {profile.vendor_enabled && products && <section className="marketplace-section" id="products">
+          <div className="market-section-heading"><h2>Explore products</h2><span>{products.length} products</span></div>
+          {products.length ? <div className="market-product-grid">{products.map((product) => {
+            const images = product.image_urls?.length ? product.image_urls : (product.image_url ? [product.image_url] : []);
+            const availability = String(product.availability ?? "Available").replaceAll("_", " ");
+            return <article className="market-product-card" key={product.id}>
+              <div className="market-product-image">
+                {images[0] ? <img src={images[0]} alt={product.name} loading="lazy" /> : <div className="market-image-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></div>}
+                <span className="market-stock-pill">{availability}</span>
+              </div>
+              <div className="market-product-details">
+                <div className="market-store-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6"/></svg><span>{profile.display_name}</span></div>
+                <h3 title={product.name}>{product.name}</h3>
+                <p>{product.description || product.delivery_details || " "}</p>
+                <strong>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)}</strong>
+              </div>
+            </article>;
+          })}</div> : <p className="market-empty">No products are available yet.</p>}
+        </section>}
         {(profile.portfolio_url || profile.website_url) && <section className="public-profile-section"><h2>Links</h2><div className="public-profile-links">{profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer">Portfolio</a>}{profile.website_url && <a href={profile.website_url} target="_blank" rel="noreferrer">Website</a>}</div></section>}
         <footer>Shared by this member. AURACLE does not independently verify profile claims.</footer>
       </article>

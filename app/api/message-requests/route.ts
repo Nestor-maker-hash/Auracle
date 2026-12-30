@@ -132,12 +132,15 @@ export async function POST(request: NextRequest) {
     }
 
     const { data: profile } = await admin.from("person_public_profiles")
-      .select("person_id")
+      .select("person_id,allow_message_requests")
       .eq("person_id", recipientPersonId)
       .eq("is_published", true)
       .maybeSingle();
     if (!profile) {
       return NextResponse.json({ error: "This public profile is no longer available." }, { status: 404 });
+    }
+    if (profile.allow_message_requests === false) {
+      return NextResponse.json({ error: "This member is not accepting new message requests." }, { status: 403 });
     }
 
     const { data: existing } = await admin.from("message_requests")
@@ -197,6 +200,11 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
   if (!opportunity || opportunity.status !== "owner_confirmed") {
     return NextResponse.json({ error: "Confirm the opportunity before sending a message request." }, { status: 409 });
+  }
+
+  const { data: recipientProfile } = await admin.from("person_public_profiles").select("allow_message_requests").eq("person_id", match.candidate_person_id).eq("is_published", true).maybeSingle();
+  if (!recipientProfile || recipientProfile.allow_message_requests === false) {
+    return NextResponse.json({ error: "This member is not accepting new message requests." }, { status: 403 });
   }
 
   const { data: consentFacts } = await admin.from("person_fact_records")
