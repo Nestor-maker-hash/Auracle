@@ -198,7 +198,7 @@ export default function PresencePage() {
                 <label className="wide">Delivery details<input value={item.delivery_details} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,delivery_details:e.target.value}:x))} placeholder="Delivery areas, collection or shipping…"/></label></div>
                 <label className="presence-check"><input type="checkbox" checked={item.is_published} onChange={(e)=>setBatchProducts((items)=>items.map((x,i)=>i===index?{...x,is_published:e.target.checked}:x))}/> Publish this product</label></div>)}
               <div className="presence-actions"><button onClick={()=>void saveProductsBatch()} disabled={saving || !batchProducts.some((item)=>item.name.trim())}><Save size={15}/>{saving?"Saving…":`Save ${batchProducts.filter((item)=>item.name.trim()).length || ""} products`}</button></div></div>}
-            <div className="presence-editor"><h3>{editingProduct?"Edit product":"Edit a saved product"}</h3><div className="presence-form-grid">
+            {editingProduct && <div className="presence-editor"><h3>Edit product</h3><div className="presence-form-grid">
               <label>Product name<input value={productDraft.name} onChange={(e)=>setProductDraft({...productDraft,name:e.target.value})} placeholder="Product name"/></label>
               <label>Category<input value={productDraft.category} onChange={(e)=>setProductDraft({...productDraft,category:e.target.value})} placeholder="Category"/></label>
               <label className="wide">Description<textarea rows={3} value={productDraft.description} onChange={(e)=>setProductDraft({...productDraft,description:e.target.value})}/></label>
@@ -210,7 +210,7 @@ export default function PresencePage() {
             </div>
             <label className="presence-check"><input type="checkbox" checked={productDraft.is_published} onChange={(e)=>setProductDraft({...productDraft,is_published:e.target.checked})}/> Publish this product</label>
             <div className="presence-actions"><button onClick={()=>void saveProduct()} disabled={saving || !productDraft.name.trim()}><Save size={15}/>{saving?"Saving…":"Save product"}</button>{editingProduct&&<button className="secondary" onClick={()=>{setEditingProduct("");setProductDraft(blankProduct);}}>Cancel edit</button>}</div>
-            </div>
+            </div>}
           </>}
         </section>
         {error && <p className="presence-error" role="alert">{error}</p>}{notice && <p className="presence-success" role="status">{notice}</p>}
