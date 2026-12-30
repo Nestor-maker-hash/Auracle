@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 const ARRAY_FIELDS = ["skills", "interests", "languages", "services", "products", "work_preferences"] as const;
 const TEXT_LIMITS = {
-  display_name: 100, headline: 160, bio: 3000, location_label: 120,
+  display_name: 100, headline: 160, bio: 3000, location_label: 120, avatar_url: 1000, cover_image_url: 1000, cover_palette: 40,
   experience_summary: 2000, experience_level: 120, availability: 200, portfolio_url: 500, website_url: 500,
 } as const;
 
@@ -81,6 +81,10 @@ export async function PATCH(request: NextRequest) {
   if (slug.length < 3) return NextResponse.json({ error: "Choose a profile name with at least three characters." }, { status: 400 });
   row.slug = slug;
 
+  const avatar = typeof row.avatar_url === "string" ? row.avatar_url : "";
+  const cover = typeof row.cover_image_url === "string" ? row.cover_image_url : "";
+  if (!safeUrl(avatar) || !safeUrl(cover)) return NextResponse.json({ error: "Profile and cover photos must use HTTPS." }, { status: 400 });
+  if ("cover_palette" in row && !["emerald-glass","forest-glass","midnight-glass","rose-glass","sand-glass"].includes(String(row.cover_palette))) return NextResponse.json({ error: "Choose a valid cover colour palette." }, { status: 400 });
   const portfolio = typeof row.portfolio_url === "string" ? row.portfolio_url : "";
   const website = typeof row.website_url === "string" ? row.website_url : "";
   if (!safeUrl(portfolio) || !safeUrl(website)) {
@@ -104,7 +108,7 @@ export async function PATCH(request: NextRequest) {
   row.published_at = isPublished ? existing?.published_at ?? new Date().toISOString() : null;
 
   const { data, error } = await admin.from("person_public_profiles").upsert(row, { onConflict: "person_id" })
-    .select("slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at")
+    .select("slug,display_name,headline,bio,location_label,avatar_url,cover_image_url,cover_palette,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,is_published,allow_matching,allow_message_requests,published_at,updated_at")
     .single();
   if (error) {
     if (error.code === "23505") return NextResponse.json({ error: "That public profile address is already in use. Choose another." }, { status: 409 });
