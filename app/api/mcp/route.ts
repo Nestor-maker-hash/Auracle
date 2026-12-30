@@ -78,6 +78,13 @@ const TOOL_DEFINITIONS = [
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["messages:read"] }] }
   },
   {
+    name: "auracle_check_replies", title: "Check for new Auracle replies",
+    description: "Check accepted conversations for messages received from other participants after a timestamp. Requires messages:read. This is polling, not push notification delivery. Save nextSince and pass it on the next check to avoid missing messages.",
+    inputSchema: { type: "object", properties: { since: { type: "string", maxLength: 40, description: "ISO timestamp cursor from a previous check; omit to check the last 7 days." }, limit: { type: "integer", minimum: 1, maximum: 100, default: 50 } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["messages:read"] }] }
+  },
+  {
     name: "auracle_reply_message", title: "Reply in an accepted Auracle conversation",
     description: "Send a follow-up inside an existing accepted conversation. Requires messages:send. Use only when the user explicitly asks to reply. This does not create a new message request or contact anyone outside the conversation.",
     inputSchema: { type: "object", properties: { conversation_id: { type: "string", minLength: 36, maxLength: 36 }, message: { type: "string", minLength: 1, maxLength: 4000 } }, required: ["conversation_id", "message"], additionalProperties: false },
@@ -349,6 +356,40 @@ async function getConversationMessages(principal: McpPrincipal, args: Record<str
   return { conversationId: thread.id, messages: ordered.map((row) => ({ ...row, isInitialRequest: row.source_request_id === thread.request_id, sentByYou: row.sender_person_id === principal.personId })), hasMore: (rows ?? []).length === limit, nextBefore: (rows ?? []).length ? rows![rows!.length - 1].created_at : null };
 }
 
+
+async function checkReplies(principal: McpPrincipal, args: Record<string, unknown>) {
+  const since = typeof args.since === "string" ? args.since : new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  if (Number.isNaN(Date.parse(since))) throw new Error("INVALID_MESSAGE_CURSOR");
+  const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(100, Math.max(1, args.limit)) : 50;
+  const admin = createAdminClient();
+  const { data: threads, error } = await admin.from("person_message_threads").select("id,request_id,participant_one_person_id,participant_two_person_id").or("participant_one_person_id.eq." + principal.personId + ",participant_two_person_id.eq." + principal.personId).limit(200);
+  if (error) throw new Error("CONVERSATION_LOOKUP_UNAVAILABLE");
+  const threadRows = threads ?? [];
+  if (!threadRows.length) return { checkedAt: new Date().toISOString(), nextSince: new Date().toISOString(), replies: [] };
+  const requestIds = threadRows.map((row) => row.request_id);
+  const { data: requests, error: requestError } = await admin.from("message_requests").select("id,status").in("id", requestIds);
+  if (requestError) throw new Error("CONVERSATION_STATUS_UNAVAILABLE");
+  const accepted = new Set((requests ?? []).filter((row) => row.status === "accepted").map((row) => row.id));
+  const activeThreads = threadRows.filter((row) => accepted.has(row.request_id));
+  const ids = activeThreads.map((row) => row.id);
+  if (!ids.length) return { checkedAt: new Date().toISOString(), nextSince: new Date().toISOString(), replies: [] };
+  const { data: messages, error: messageError } = await admin.from("person_thread_messages").select("id,thread_id,content,sender_person_id,created_at").in("thread_id", ids).neq("sender_person_id", principal.personId).gt("created_at", since).order("created_at", { ascending: true }).limit(limit);
+  if (messageError) throw new Error("REPLY_CHECK_UNAVAILABLE");
+  const counterpartIds = [...new Set(activeThreads.map((row) => row.participant_one_person_id === principal.personId ? row.participant_two_person_id : row.participant_one_person_id))];
+  const { data: profiles, error: profileError } = counterpartIds.length ? await admin.from("person_public_profiles").select("person_id,slug,display_name,headline").in("person_id", counterpartIds).eq("is_published", true) : { data: [], error: null };
+  if (profileError) throw new Error("CONVERSATION_PROFILE_LOOKUP_UNAVAILABLE");
+  const profileById = new Map((profiles ?? []).map((profile) => [profile.person_id, profile]));
+  const threadById = new Map(activeThreads.map((thread) => [thread.id, thread]));
+  const checkedAt = new Date().toISOString();
+  return { checkedAt, nextSince: checkedAt, replies: (messages ?? []).map((message) => {
+    const thread = threadById.get(message.thread_id);
+    const otherId = thread ? (thread.participant_one_person_id === principal.personId ? thread.participant_two_person_id : thread.participant_one_person_id) : "";
+    const profile = profileById.get(otherId);
+    return { conversationId: message.thread_id, messageId: message.id, content: message.content, receivedAt: message.created_at,
+      from: profile ? { displayName: profile.display_name, slug: profile.slug } : { displayName: "Auracle member", slug: null } };
+  }) };
+}
+
 async function replyInConversation(principal: McpPrincipal, args: Record<string, unknown>) {
   const threadId = typeof args.conversation_id === "string" ? args.conversation_id : "";
   const content = typeof args.message === "string" ? args.message.trim() : "";
@@ -400,7 +441,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
       protocolVersion: negotiatedVersion,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "auracle", version: "0.1.0" },
-      instructions: "Auracle is a public-presence and discovery network. Use auracle_discover and auracle_discover_products when the published network is relevant. Discovery never contacts anyone. When the user explicitly asks to contact someone, use auracle_send_message with the exact published profile slug. A new request must be accepted before a conversation opens. For accepted conversations, auracle_list_conversations and auracle_get_messages read the authenticated account private conversation history when messages:read is granted. auracle_reply_message sends a follow-up only when explicitly requested and requires messages:send. Replies remain stored in Auracle and are fetched when checked; this stateless MCP endpoint does not push unsolicited messages. get_profile returns the account bound to this connection. Distinguish member-provided claims from independently verified evidence."
+      instructions: "Auracle is a public-presence and discovery network. Use auracle_discover and auracle_discover_products when the published network is relevant. Discovery never contacts anyone. When the user explicitly asks to contact someone, use auracle_send_message with the exact published profile slug. A new request must be accepted before a conversation opens. For accepted conversations, auracle_list_conversations and auracle_get_messages read the authenticated account private conversation history, and auracle_check_replies polls for new incoming messages, when messages:read is granted. auracle_reply_message sends a follow-up only when explicitly requested and requires messages:send. Replies remain stored in Auracle and are fetched when checked; this stateless MCP endpoint does not push unsolicited messages. get_profile returns the account bound to this connection. Distinguish member-provided claims from independently verified evidence."
     }, negotiatedVersion);
   }
   if (request.method === "ping") return rpcResult(id, {}, protocolVersion);
@@ -409,7 +450,7 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
   if (request.method === "tools/call") {
     const params = isRecord(request.params) ? request.params : {};
     const toolName = params.name;
-    if (toolName !== "auracle_discover" && toolName !== "auracle_discover_products" && toolName !== "get_profile" && toolName !== "auracle_send_message" && toolName !== "auracle_list_conversations" && toolName !== "auracle_get_messages" && toolName !== "auracle_reply_message") {
+    if (toolName !== "auracle_discover" && toolName !== "auracle_discover_products" && toolName !== "get_profile" && toolName !== "auracle_send_message" && toolName !== "auracle_list_conversations" && toolName !== "auracle_get_messages" && toolName !== "auracle_check_replies" && toolName !== "auracle_reply_message") {
       return rpcResult(id, { content: [{ type: "text", text: "Unknown tool." }], isError: true }, protocolVersion);
     }
     if (requiresMcpAuthentication(String(toolName)) && !principal) {
@@ -417,10 +458,10 @@ async function handleRpc(principal: McpPrincipal | null, body: unknown, protocol
     }
     try {
       if (toolName === "get_profile") return rpcResult(id, await getProfile(principal!), protocolVersion);
-      if (toolName === "auracle_list_conversations" || toolName === "auracle_get_messages") {
+      if (toolName === "auracle_list_conversations" || toolName === "auracle_get_messages" || toolName === "auracle_check_replies") {
         if (!hasMcpScope(principal!, "messages:read")) return rpcResult(id, { content: [{ type: "text", text: "This agent connection does not have the messages:read permission. Reconnect Auracle and grant conversation read access." }], isError: true }, protocolVersion);
         const args = isRecord(params.arguments) ? params.arguments : {};
-        const result = toolName === "auracle_list_conversations" ? await listConversations(principal!, args) : await getConversationMessages(principal!, args);
+        const result = toolName === "auracle_list_conversations" ? await listConversations(principal!, args) : toolName === "auracle_get_messages" ? await getConversationMessages(principal!, args) : await checkReplies(principal!, args);
         return rpcResult(id, textResult(result), protocolVersion);
       }
       if (toolName === "auracle_reply_message") {
