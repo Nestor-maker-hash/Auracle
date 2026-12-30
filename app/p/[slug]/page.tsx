@@ -84,6 +84,13 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         {(profile.portfolio_url || profile.website_url) && <section className="public-profile-section"><h2>Links</h2><div className="public-profile-links">{profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer">Portfolio</a>}{profile.website_url && <a href={profile.website_url} target="_blank" rel="noreferrer">Website</a>}</div></section>}
         <footer>Shared by this member. AURACLE does not independently verify profile claims.</footer>
       </article>
+      {profile.vendor_enabled && <nav className="market-bottom-nav" aria-label="Marketplace navigation">
+        <a className="is-active" href="#products"><span className="market-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H3Z M9 21v-7h6v7"/></svg></span><small>Marketplace</small></a>
+        <span><span className="market-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5"/></svg></span><small>Orders</small></span>
+        <Link className="market-nav-sell" href="/presence"><span className="market-nav-plus">+</span><small>Start Selling</small></Link>
+        <span className="market-nav-cart"><span className="market-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg><i>0</i></span><small>Cart</small></span>
+        <Link href="/presence"><span className="market-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><small>Profile</small></Link>
+      </nav>}
     </main>
   );
 }
