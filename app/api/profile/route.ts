@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 const ARRAY_FIELDS = ["skills", "interests", "languages", "services", "products", "work_preferences"] as const;
 const TEXT_LIMITS = {
-  display_name: 100, headline: 160, bio: 3000, location_label: 120, avatar_url: 1000, cover_image_url: 1000, cover_palette: 40,
+  display_name: 100, headline: 160, bio: 3000, location_label: 120, cover_image_url: 1000, cover_palette: 40,
   experience_summary: 2000, experience_level: 120, availability: 200, portfolio_url: 500, website_url: 500,
 } as const;
 
@@ -57,7 +57,7 @@ export async function PATCH(request: NextRequest) {
     .select("slug,is_published,published_at,display_name,private_draft")
     .eq("person_id", personId).maybeSingle();
 
-  const row: Record<string, unknown> = { person_id: personId };
+  const row: Record<string, unknown> = { person_id: personId, avatar_url: null };
   for (const [field, max] of Object.entries(TEXT_LIMITS)) {
     if (field in body) {
       if (typeof body[field] !== "string" || body[field].length > max) {
@@ -81,9 +81,8 @@ export async function PATCH(request: NextRequest) {
   if (slug.length < 3) return NextResponse.json({ error: "Choose a profile name with at least three characters." }, { status: 400 });
   row.slug = slug;
 
-  const avatar = typeof row.avatar_url === "string" ? row.avatar_url : "";
   const cover = typeof row.cover_image_url === "string" ? row.cover_image_url : "";
-  if (!safeUrl(avatar) || !safeUrl(cover)) return NextResponse.json({ error: "Profile and cover photos must use HTTPS." }, { status: 400 });
+  if (!safeUrl(cover)) return NextResponse.json({ error: "Cover photos must use HTTPS." }, { status: 400 });
   if ("cover_palette" in row && !["emerald-glass","forest-glass","midnight-glass","rose-glass","sand-glass"].includes(String(row.cover_palette))) return NextResponse.json({ error: "Choose a valid cover colour palette." }, { status: 400 });
   const portfolio = typeof row.portfolio_url === "string" ? row.portfolio_url : "";
   const website = typeof row.website_url === "string" ? row.website_url : "";
