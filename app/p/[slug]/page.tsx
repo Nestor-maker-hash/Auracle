@@ -10,7 +10,7 @@ type PublicProfile = {
   person_id: string; slug: string; display_name: string; headline: string; bio: string;
   location_label: string; experience_summary: string; experience_level: string; availability: string; skills: string[];
   interests: string[]; languages: string[]; services: string[]; products: string[];
-  work_preferences: string[]; portfolio_url: string; website_url: string;
+  work_preferences: string[]; portfolio_url: string; website_url: string; vendor_enabled?: boolean;
 };
 
 function TagList({ title, items }: { title: string; items: string[] }) {
@@ -22,10 +22,14 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const admin = createAdminClient();
   const { data } = await admin.from("person_public_profiles")
-    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url")
+    .select("person_id,slug,display_name,headline,bio,location_label,experience_summary,experience_level,availability,skills,interests,languages,services,products,work_preferences,portfolio_url,website_url,vendor_enabled")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
   if (!data) notFound();
   const profile = data as PublicProfile;
+  const [{ data: sections }, { data: products }] = await Promise.all([
+    admin.from("person_presence_sections").select("id,section_type,title,body,items").eq("person_id", profile.person_id).eq("is_public", true).order("sort_order"),
+    profile.vendor_enabled ? admin.from("vendor_products").select("id,name,description,category,image_url,price,currency,availability,delivery_details").eq("vendor_person_id", profile.person_id).eq("is_published", true).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  ]);
 
   return (
     <main className="public-profile-page">
@@ -46,6 +50,8 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         <TagList title="Services" items={profile.services ?? []} />
         <TagList title="Products" items={profile.products ?? []} />
         <TagList title="Work preferences" items={profile.work_preferences ?? []} />
+        {sections?.map((section) => <section className="public-profile-section" key={section.id}><h2>{section.title}</h2>{section.body && <p>{section.body}</p>}{Array.isArray(section.items) && section.items.length > 0 && <ul className="public-profile-custom-list">{section.items.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul>}</section>)}
+        {profile.vendor_enabled && products && products.length > 0 && <section className="public-profile-section"><h2>Products</h2><div className="public-vendor-products">{products.map((product) => <article className="public-vendor-product" key={product.id}>{product.image_url && <img src={product.image_url} alt={product.name} loading="lazy" />}<div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<span>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)} · {String(product.availability).replaceAll("_", " ")}</span>{product.delivery_details && <small>{product.delivery_details}</small>}</div></article>)}</div></section>}
         {(profile.portfolio_url || profile.website_url) && <section className="public-profile-section"><h2>Links</h2><div className="public-profile-links">{profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer">Portfolio</a>}{profile.website_url && <a href={profile.website_url} target="_blank" rel="noreferrer">Website</a>}</div></section>}
         <footer>Shared by this member. AURACLE does not independently verify profile claims.</footer>
       </article>
