@@ -33,14 +33,6 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   return (
     <main className="public-profile-page">
-      {profile.vendor_enabled && <header className="market-topbar">
-        <Link className="market-logo" href="/" aria-label="Auracle home"><span>A</span></Link>
-        <div className="market-top-actions">
-          <span className="market-store-count" aria-label={`${products?.length ?? 0} products in store`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6 M9 9a3 3 0 0 0 6 0" /></svg><small>{products?.length ?? 0}</small></span>
-          <Link className="market-sell-button" href="/presence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6" /></svg>Start Selling</Link>
-          <Link className="market-icon-button" href="/presence" aria-label="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></Link>
-        </div>
-      </header>}
       {!profile.vendor_enabled && <header className="public-profile-brand"><Link href="/">AURACLE</Link><span>PUBLIC PROFILE</span></header>}
       <article className={`public-profile-card public-profile-card--${profile.cover_palette || "emerald-glass"}`}>
         <div className="public-profile-cover" style={profile.cover_image_url ? { backgroundImage: `url("${profile.cover_image_url.replace(/["\\]/g, "")}")` } : undefined}>
@@ -48,7 +40,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
           <div className="public-profile-cover-glass"><p className="eyebrow">AURACLE MEMBER</p><h1>{profile.display_name}</h1>{profile.headline && <p>{profile.headline}</p>}</div>
           {profile.avatar_url && <a className="public-profile-avatar-link" href={profile.avatar_url} target="_blank" rel="noreferrer" aria-label="Open full-size profile photo"><img className="public-profile-avatar" src={profile.avatar_url} alt={`${profile.display_name} profile`} /></a>}
         </div>
-        {profile.allow_message_requests !== false && <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} buttonLabel={profile.vendor_enabled ? "Message seller" : "Message me"} />}
+        {profile.allow_message_requests !== false && <PublicProfileMessageButton recipientPersonId={profile.person_id} displayName={profile.display_name} buttonLabel="Message me" />}
         {profile.location_label && <p className="public-profile-location">{profile.location_label}</p>}
         {profile.bio && <section className="public-profile-section"><h2>About</h2><p>{profile.bio}</p></section>}
         {profile.experience_level && <section className="public-profile-section"><h2>Experience level</h2><p>{profile.experience_level}</p></section>}
@@ -74,7 +66,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                 <div className="market-store-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6"/></svg><span>{profile.display_name}</span></div>
                 <h3 title={product.name}>{product.name}</h3>
                 <p>{product.description || product.delivery_details || " "}</p>
-                <strong>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)}</strong><a className="market-contact-seller" href="#seller-contact">Message seller</a>
+                <strong>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)}</strong><a className="market-contact-seller" href="#seller-contact">Message me</a>
               </div>
             </article>;
           })}</div> : <p className="market-empty">No products are available yet.</p>}
