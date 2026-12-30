@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Plus, Save, Store, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, Eye, Plus, Save, Store, Trash2 } from "lucide-react";
 
 type Section = { id: string; section_type: "text" | "list" | "links" | "projects"; title: string; body: string; items: string[]; sort_order: number; is_public: boolean };
 type Product = { id: string; name: string; description: string; category: string; image_url: string; price: number | null; currency: string; availability: string; delivery_details: string; is_published: boolean };
-type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean };
+type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean };
 
-const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", vendor_enabled: false, is_published: false, allow_matching: false };
+const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true };
 const blankSection = { section_type: "text" as const, title: "", body: "", items: [] as string[], is_public: true };
 const blankProduct = { name: "", description: "", category: "", image_url: "", price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
 
@@ -116,7 +116,7 @@ export default function PresencePage() {
             <label>Location<input value={profile.location_label} onChange={(e)=>setProfile({...profile,location_label:e.target.value})} placeholder="City, region or remote"/></label>
           </div>
           <label className="presence-check"><input type="checkbox" checked={profile.allow_matching} onChange={(e)=>setProfile({...profile,allow_matching:e.target.checked})}/> Let AI agents discover my published profile for relevant people searches.</label>
-          <p className="presence-hint">Publishing and discovery are separate. Turning discovery off keeps your published website visible but removes it from people-search results.</p>
+          <label className="presence-check"><input type="checkbox" checked={profile.allow_message_requests} onChange={(e)=>setProfile({...profile,allow_message_requests:e.target.checked})}/> Allow people and AI agents to send me message requests.</label><p className="presence-hint">Publishing and discovery are separate. Turning discovery off keeps your published website visible but removes it from people-search results. Turning off message requests prevents new enquiries.</p>
         </section>
 
         <section className="presence-card">
@@ -143,7 +143,7 @@ export default function PresencePage() {
 
         <section className="presence-card">
           <div className="presence-card-heading"><div><h2>Vendor showcase</h2><p>Product showcasing is available only to vendor-enabled accounts.</p></div><Store size={19}/></div>
-          <label className="presence-check"><input type="checkbox" checked={profile.vendor_enabled} onChange={async(e)=>{const enabled=e.target.checked;setProfile({...profile,vendor_enabled:enabled});await action({action:"vendor_enable",enabled});}}/> Enable vendor product showcase</label>
+          <label className="presence-check"><input type="checkbox" checked={profile.vendor_enabled} onChange={async(e)=>{const enabled=e.target.checked;const result=await action({action:"vendor_enable",enabled});if(result)setProfile({...profile,vendor_enabled:enabled});}}/> Enable vendor product showcase</label>
           {!profile.vendor_enabled ? <p className="presence-hint">Turn this on to create a public catalogue of products you sell. Personal profiles do not display product catalogues.</p> : <>
             <div className="presence-section-list">{products.map((product)=><article className="presence-section-item" key={product.id}>
               <div><strong>{product.name}</strong><p>{product.category || "Uncategorised"} · {product.price === null ? "Price on request" : `${product.currency} ${product.price}`} · {product.is_published ? "Published" : "Draft"}</p></div>
