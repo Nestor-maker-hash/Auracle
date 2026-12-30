@@ -361,11 +361,12 @@ async function checkReplies(principal: McpPrincipal, args: Record<string, unknow
   const since = typeof args.since === "string" ? args.since : new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   if (Number.isNaN(Date.parse(since))) throw new Error("INVALID_MESSAGE_CURSOR");
   const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(100, Math.max(1, args.limit)) : 50;
+  const checkedAt = new Date().toISOString();
   const admin = createAdminClient();
   const { data: threads, error } = await admin.from("person_message_threads").select("id,request_id,participant_one_person_id,participant_two_person_id").or("participant_one_person_id.eq." + principal.personId + ",participant_two_person_id.eq." + principal.personId).limit(200);
   if (error) throw new Error("CONVERSATION_LOOKUP_UNAVAILABLE");
   const threadRows = threads ?? [];
-  if (!threadRows.length) return { checkedAt: new Date().toISOString(), nextSince: new Date().toISOString(), replies: [] };
+  if (!threadRows.length) return { checkedAt, nextSince: checkedAt, replies: [] };
   const requestIds = threadRows.map((row) => row.request_id);
   const { data: requests, error: requestError } = await admin.from("message_requests").select("id,status").in("id", requestIds);
   if (requestError) throw new Error("CONVERSATION_STATUS_UNAVAILABLE");
@@ -380,7 +381,6 @@ async function checkReplies(principal: McpPrincipal, args: Record<string, unknow
   if (profileError) throw new Error("CONVERSATION_PROFILE_LOOKUP_UNAVAILABLE");
   const profileById = new Map((profiles ?? []).map((profile) => [profile.person_id, profile]));
   const threadById = new Map(activeThreads.map((thread) => [thread.id, thread]));
-  const checkedAt = new Date().toISOString();
   return { checkedAt, nextSince: checkedAt, replies: (messages ?? []).map((message) => {
     const thread = threadById.get(message.thread_id);
     const otherId = thread ? (thread.participant_one_person_id === principal.personId ? thread.participant_two_person_id : thread.participant_one_person_id) : "";
