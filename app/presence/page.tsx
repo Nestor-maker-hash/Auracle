@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -8,15 +8,16 @@ import { ArrowDown, ArrowUp, ExternalLink, Eye, Plus, Save, Store, Trash2 } from
 
 type Section = { id: string; section_type: "text" | "list" | "links" | "projects"; title: string; body: string; items: string[]; sort_order: number; is_public: boolean };
 type Product = { id: string; name: string; description: string; category: string; image_url: string; image_urls: string[]; price: number | null; currency: string; availability: string; delivery_details: string; is_published: boolean };
-type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; avatar_url: string; cover_image_url: string; cover_palette: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean };
+type Profile = { slug: string; display_name: string; headline: string; bio: string; location_label: string; avatar_url: string; cover_image_url: string; cover_palette: string; vendor_enabled: boolean; is_published: boolean; allow_matching: boolean; allow_message_requests: boolean; experience_summary: string; experience_level: string; availability: string; skills: string[]; interests: string[]; languages: string[]; services: string[]; products: string[]; work_preferences: string[]; portfolio_url: string; website_url: string };
 
-const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", avatar_url: "", cover_image_url: "", cover_palette: "emerald-glass", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true };
+const blankProfile: Profile = { slug: "", display_name: "", headline: "", bio: "", location_label: "", avatar_url: "", cover_image_url: "", cover_palette: "emerald-glass", vendor_enabled: false, is_published: false, allow_matching: false, allow_message_requests: true, experience_summary: "", experience_level: "", availability: "", skills: [], interests: [], languages: [], services: [], products: [], work_preferences: [], portfolio_url: "", website_url: "" };
 const blankSection: Omit<Section, "id" | "sort_order"> = { section_type: "text", title: "", body: "", items: [], is_public: true };
 const blankProduct = { name: "", description: "", category: "", image_url: "", image_urls: [] as string[], price: "", currency: "NGN", availability: "available", delivery_details: "", is_published: false };
 
 export default function PresencePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile>(blankProfile);
+  const savedProfile = useRef<Profile>(blankProfile);
   const [sections, setSections] = useState<Section[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [sectionDraft, setSectionDraft] = useState(blankSection);
@@ -36,7 +37,9 @@ export default function PresencePage() {
       if (response.status === 401) { router.replace("/login"); return; }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your presence.");
-      setProfile({ ...blankProfile, ...(data.profile ?? {}) });
+      const loadedProfile = { ...blankProfile, ...(data.profile ?? {}) } as Profile;
+      setProfile(loadedProfile);
+      savedProfile.current = loadedProfile;
       setSections(data.sections ?? []);
       setProducts(data.products ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load your presence."); }
@@ -113,10 +116,13 @@ export default function PresencePage() {
   async function saveProfile(publish = profile.is_published) {
     setSaving(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...profile, is_published: publish, allow_matching: profile.allow_matching }) });
+      const changedFields = Object.fromEntries(Object.entries(profile).filter(([key, value]) => key !== "vendor_enabled" && JSON.stringify(value) !== JSON.stringify(savedProfile.current[key as keyof Profile])));
+      const response = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...changedFields, is_published: publish, allow_matching: profile.allow_matching }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save profile.");
-      setProfile((current) => ({ ...current, ...data.profile }));
+      const saved = { ...profile, ...data.profile } as Profile;
+      setProfile(saved);
+      savedProfile.current = saved;
       setNotice(publish ? "Your presence is published." : "Draft saved.");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to save profile."); }
     finally { setSaving(false); }
