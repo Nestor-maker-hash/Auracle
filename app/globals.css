@@ -641,3 +641,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid #78917e; outli
 .public-profile-avatar-link .public-profile-avatar{position:static;display:block;width:100%;height:100%}
 .public-profile-links span{padding:6px 9px;color:#879181;font-size:10px}
 @media(max-width:640px){.public-profile-avatar-link{width:58px;height:58px;right:10px;bottom:10px}}
+
+/* The cover identity is free-standing text, not a boxed panel. */
+.presence-cover-glass{width:min(440px,calc(100% - 70px));padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.presence-cover-glass strong,.presence-cover-glass small{text-shadow:0 2px 12px rgba(0,0,0,.38)}
