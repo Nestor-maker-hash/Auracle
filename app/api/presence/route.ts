@@ -41,7 +41,9 @@ export async function PATCH(request: NextRequest) {
 
   if (body.action === "vendor_enable") {
     if (typeof body.enabled !== "boolean") return NextResponse.json({ error: "Invalid vendor setting." }, { status: 400 });
-    const { error } = await admin.from("person_public_profiles").upsert({ person_id: personId, vendor_enabled: body.enabled }, { onConflict: "person_id" });
+    const { data: existingProfile } = await admin.from("person_public_profiles").select("person_id").eq("person_id", personId).maybeSingle();
+    if (!existingProfile) return NextResponse.json({ error: "Save your identity details before enabling the vendor showcase." }, { status: 409 });
+    const { error } = await admin.from("person_public_profiles").update({ vendor_enabled: body.enabled }).eq("person_id", personId);
     if (error) return NextResponse.json({ error: "Unable to update vendor access." }, { status: 500 });
     return NextResponse.json({ ok: true, vendor_enabled: body.enabled });
   }
