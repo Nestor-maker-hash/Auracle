@@ -33,7 +33,16 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   return (
     <main className="public-profile-page">
-      <header className="public-profile-brand"><Link href="/">AURACLE</Link><span>PUBLIC PROFILE</span></header>
+      {profile.vendor_enabled && <header className="market-topbar">
+        <Link className="market-logo" href="/" aria-label="Auracle home"><span>A</span></Link>
+        <div className="market-top-actions">
+          <span className="market-store-count" aria-label={`${products?.length ?? 0} products in store`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6 M9 9a3 3 0 0 0 6 0" /></svg><small>{products?.length ?? 0}</small></span>
+          <Link className="market-sell-button" href="/presence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6" /></svg>Start Selling</Link>
+          <Link className="market-icon-button" href="/presence" aria-label="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></Link>
+          <span className="market-icon-button market-cart" aria-label="Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg><i>0</i></span>
+        </div>
+      </header>}
+      {!profile.vendor_enabled && <header className="public-profile-brand"><Link href="/">AURACLE</Link><span>PUBLIC PROFILE</span></header>}
       <article className={`public-profile-card public-profile-card--${profile.cover_palette || "emerald-glass"}`}>
         <div className="public-profile-cover" style={profile.cover_image_url ? { backgroundImage: `url("${profile.cover_image_url.replace(/["\\]/g, "")}")` } : undefined}>
           {profile.cover_image_url && <a className="public-profile-cover-expand" href={profile.cover_image_url} target="_blank" rel="noreferrer" aria-label="Open full-size cover photo" />}
@@ -52,7 +61,26 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         <TagList title="Services" items={profile.services ?? []} />
         <TagList title="Work preferences" items={profile.work_preferences ?? []} />
         {sections?.map((section) => <section className="public-profile-section" key={section.id}><h2>{section.title}</h2>{section.body && <p>{section.body}</p>}{Array.isArray(section.items) && section.items.length > 0 && (section.section_type === "links" ? <div className="public-profile-links">{section.items.map((item: string, index: number) => { const parts = item.split("|").map((part) => part.trim()); const label = parts.length > 1 ? parts[0] : item; const raw = parts.length > 1 ? parts.slice(1).join("|") : item; let href = ""; try { href = new URL(raw.startsWith("https://") || raw.startsWith("http://") ? raw : `https://${raw}`).toString(); } catch { /* Leave invalid entries as plain text. */ } return href ? <a key={index} href={href} target="_blank" rel="noreferrer">{label}</a> : <span key={index}>{item}</span>; })}</div> : <ul className="public-profile-custom-list">{section.items.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul>)}</section>)}
-        {profile.vendor_enabled && products && products.length > 0 && <section className="public-profile-section"><h2>Products</h2><div className="public-vendor-products">{products.map((product) => <article className="public-vendor-product" key={product.id}><div className="public-vendor-product-gallery">{(product.image_urls?.length ? product.image_urls : (product.image_url ? [product.image_url] : [])).map((url: string, index: number) => <img key={url + index} src={url} alt={`${product.name} image ${index + 1}`} loading="lazy" />)}</div><div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<span>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)} · {String(product.availability).replaceAll("_", " ")}</span>{product.delivery_details && <small>{product.delivery_details}</small>}</div></article>)}</div></section>}
+        {profile.vendor_enabled && products && <section className="marketplace-section">
+          <div className="market-section-heading"><h2>Explore products</h2><span>{products.length} products</span></div>
+          {products.length ? <div className="market-product-grid">{products.map((product) => {
+            const images = product.image_urls?.length ? product.image_urls : (product.image_url ? [product.image_url] : []);
+            const availability = String(product.availability ?? "Available").replaceAll("_", " ");
+            return <article className="market-product-card" key={product.id}>
+              <div className="market-product-image">
+                {images[0] ? <img src={images[0]} alt={product.name} loading="lazy" /> : <div className="market-image-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></div>}
+                <span className="market-stock-pill">{availability}</span>
+                <button className="market-add-cart" type="button" aria-label={`Add ${product.name} to cart`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg></button>
+              </div>
+              <div className="market-product-details">
+                <div className="market-store-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-1.5 12h-15L3 9Z M5 9l2-6h10l2 6"/></svg><span>{profile.display_name}</span></div>
+                <h3 title={product.name}>{product.name}</h3>
+                <p>{product.description || product.delivery_details || " "}</p>
+                <strong>{product.price === null ? "Price on request" : String(product.currency) + " " + String(product.price)}</strong>
+              </div>
+            </article>;
+          })}</div> : <p className="market-empty">No products are available yet.</p>}
+        </section>}
         {(profile.portfolio_url || profile.website_url) && <section className="public-profile-section"><h2>Links</h2><div className="public-profile-links">{profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noreferrer">Portfolio</a>}{profile.website_url && <a href={profile.website_url} target="_blank" rel="noreferrer">Website</a>}</div></section>}
         <footer>Shared by this member. AURACLE does not independently verify profile claims.</footer>
       </article>
