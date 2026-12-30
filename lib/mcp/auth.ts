@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { validateOAuthMcpClaims } from "@/lib/mcp/oauth-claims";
 
-export const MCP_SCOPES = ["discovery:read"] as const;
+export const MCP_SCOPES = ["discovery:read", "messages:send"] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 export type McpPrincipal = { tokenId: string; personId: string; scopes: McpScope[]; clientName: string };
